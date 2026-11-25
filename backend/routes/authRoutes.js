@@ -9,7 +9,9 @@ const {
   studentEmailSignup,
   studentEmailLogin,
   requestAdminPasswordResetOtp,
-  resetAdminPassword
+  resetAdminPassword,
+  requestStudentPasswordResetOtp,
+  resetStudentPassword
 } = require('../controllers/authController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
 
@@ -21,6 +23,8 @@ router.post('/student-email-signup', studentEmailSignup);
 router.post('/student-email-login', studentEmailLogin);
 router.post('/admin-forgot-password/request-otp', requestAdminPasswordResetOtp);
 router.post('/admin-forgot-password/reset-password', resetAdminPassword);
+router.post('/student-forgot-password/request-otp', requestStudentPasswordResetOtp);
+router.post('/student-forgot-password/reset-password', resetStudentPassword);
 router.get('/me', authMiddleware, getCurrentUser);
 
 module.exports = router;

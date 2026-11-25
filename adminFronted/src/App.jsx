@@ -48,7 +48,10 @@ import {
   Image as ImageIcon,
   Fingerprint,
   MessageSquareQuote,
-  Zap
+  Zap,
+  Copy,
+  MessageCircle,
+  ExternalLink
 } from 'lucide-react';
 import { adminApi } from './services/adminApi';
 import { compressImage, resolvePhotoUrl } from './utils/imageCompressor';
@@ -238,6 +241,145 @@ export default function App() {
     remarks: '',
     isPublished: false
   });
+
+  // Student Account Management State
+  const [studentSearch, setStudentSearch] = useState('');
+  const [studentStreamFilter, setStudentStreamFilter] = useState('ALL');
+  const [isCreateStudentModalOpen, setIsCreateStudentModalOpen] = useState(false);
+  const [createStudentForm, setCreateStudentForm] = useState({
+    fullName: '',
+    email: '',
+    mobile: '',
+    targetStream: 'NEET',
+    targetClass: 'Class 11',
+    password: ''
+  });
+  const [showPasswordInForm, setShowPasswordInForm] = useState(false);
+  const [createdStudentResult, setCreatedStudentResult] = useState(null);
+  const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState(false);
+  const [studentToReset, setStudentToReset] = useState(null);
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [resetPasswordResult, setResetPasswordResult] = useState(null);
+  const [studentSubmitting, setStudentSubmitting] = useState(false);
+  const [studentError, setStudentError] = useState('');
+  const [copyToast, setCopyToast] = useState('');
+
+  const generateStrongPassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 4; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return `Rankers@${code}`;
+  };
+
+  const handleCopyText = (text, label = 'Copied to clipboard!') => {
+    navigator.clipboard.writeText(text);
+    setCopyToast(label);
+    setTimeout(() => setCopyToast(''), 3000);
+  };
+
+  const getStudentWhatsAppUrl = (student, plainPassword) => {
+    const cleanMobile = String(student.mobile || '').replace(/\D/g, '').slice(-10);
+    const passLine = plainPassword ? `🔑 *Password:* ${plainPassword}` : `🔑 *Password:* (Use your existing password or reset via 'Forgot Password')`;
+    const text = `🎓 *Rankers Path - Student Portal Login Credentials*
+Namaste ${student.fullName || 'Student'},
+Rankers Path Coaching Indore में आपका स्वागत है! आपका स्टूडेंट पोर्टल खाता सक्रिय है।
+
+🌐 *Login Portal:* https://rankerspath.co.in
+📧 *Login Email:* ${student.email || 'N/A'}
+${passLine}
+🎯 *Target:* ${student.targetStream || 'JEE/NEET'} (${student.targetClass || ''})
+📍 *Indore Campus Helpline:* +91 9131435511
+
+कृपया https://rankerspath.co.in पर जाकर अपने ईमेल और पासवर्ड से लॉगिन करें और अपनी कक्षाएं, अध्ययन सामग्री और टेस्ट सीरीज़ देखें।
+_Safalta Ka Sankalp • Rankers Path, Indore_`;
+
+    return `https://wa.me/91${cleanMobile}?text=${encodeURIComponent(text)}`;
+  };
+
+  const handleCreateStudent = async (e) => {
+    e.preventDefault();
+    setStudentError('');
+    if (!createStudentForm.fullName.trim()) {
+      setStudentError('Student full name is required');
+      return;
+    }
+    if (!createStudentForm.email.trim() || !createStudentForm.email.includes('@')) {
+      setStudentError('A valid email address is required (student login ID)');
+      return;
+    }
+    const cleanMobile = createStudentForm.mobile.replace(/\D/g, '').slice(-10);
+    if (cleanMobile.length !== 10) {
+      setStudentError('Please enter a valid 10-digit mobile number');
+      return;
+    }
+
+    setStudentSubmitting(true);
+    const chosenPassword = createStudentForm.password.trim() || generateStrongPassword();
+    const payload = {
+      fullName: createStudentForm.fullName.trim(),
+      email: createStudentForm.email.trim().toLowerCase(),
+      mobile: cleanMobile,
+      targetStream: createStudentForm.targetStream,
+      targetClass: createStudentForm.targetClass,
+      password: chosenPassword
+    };
+
+    const res = await adminApi.createStudent(payload);
+    setStudentSubmitting(false);
+
+    if (res.success && res.data?.student) {
+      setStudents(prev => [res.data.student, ...prev]);
+      setCreatedStudentResult({
+        student: res.data.student,
+        plainPassword: res.data.plainPassword || chosenPassword
+      });
+      setIsCreateStudentModalOpen(false);
+      setCreateStudentForm({
+        fullName: '',
+        email: '',
+        mobile: '',
+        targetStream: 'NEET',
+        targetClass: 'Class 11',
+        password: ''
+      });
+    } else {
+      setStudentError(res.message || 'Failed to create student account');
+    }
+  };
+
+  const handleOpenResetPassword = (student) => {
+    setStudentToReset(student);
+    setNewPasswordInput(generateStrongPassword());
+    setResetPasswordResult(null);
+    setStudentError('');
+    setIsResetPasswordModalOpen(true);
+  };
+
+  const handleResetPasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (!studentToReset) return;
+    setStudentError('');
+    if (!newPasswordInput || newPasswordInput.length < 6) {
+      setStudentError('Password must be at least 6 characters');
+      return;
+    }
+
+    setStudentSubmitting(true);
+    const res = await adminApi.resetStudentPassword(studentToReset.id, { newPassword: newPasswordInput.trim() });
+    setStudentSubmitting(false);
+
+    if (res.success) {
+      setResetPasswordResult({
+        student: res.data?.student || studentToReset,
+        plainPassword: res.data?.plainPassword || newPasswordInput.trim()
+      });
+    } else {
+      setStudentError(res.message || 'Failed to reset password');
+    }
+  };
 
   // Check persisted admin session
   useEffect(() => {
@@ -918,13 +1060,21 @@ export default function App() {
       <div className="min-h-screen bg-gradient-to-br from-[#071126] via-[#0B1B3D] to-[#071126] flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
           <div className="bg-brand-navy p-8 text-white text-center border-b border-brand-yellow/30">
-            <img
-              src="/assets/web/logo-header.svg"
-              alt="RankersPath"
-              className="h-10 w-auto mx-auto object-contain brightness-110 mb-3"
-            />
-            <h2 className="text-xl font-extrabold text-white">Staff &amp; Admin Portal</h2>
-            <p className="text-xs text-brand-yellow font-semibold mt-1">Safalta Ka Sankalp &bull; Institutional ERP</p>
+            <div className="flex items-center justify-center gap-3 mb-3">
+              <img
+                src="/assets/web/logo.png"
+                alt="RankersPath"
+                className="h-12 w-auto object-contain"
+              />
+              <div className="text-left leading-none">
+                <span className="text-xl font-black text-white italic tracking-wider font-sans">
+                  RANKERS<span className="text-[#009FE3]">PATH</span>
+                </span>
+                <p className="text-[10px] text-brand-yellow font-bold italic mt-0.5">Safalta Ka Sankalp</p>
+              </div>
+            </div>
+            <h2 className="text-lg font-extrabold text-white">Staff &amp; Admin Portal</h2>
+            <p className="text-xs text-slate-300 font-medium mt-0.5">Institutional Management System</p>
           </div>
 
           <div className="p-8 space-y-6">
@@ -1217,12 +1367,13 @@ export default function App() {
       <div className="md:hidden bg-brand-navy text-white px-4 py-3 flex items-center justify-between border-b border-white/10 sticky top-0 z-30 shadow-md flex-shrink-0">
         <div className="flex items-center gap-2">
           <img
-            src="/assets/web/logo-header.svg"
+            src="/assets/web/logo.png"
             alt="RankersPath"
-            className="h-7 w-auto object-contain brightness-110"
+            className="h-8 w-auto object-contain"
           />
-          <span className="text-[10px] bg-brand-yellow/20 text-brand-yellow font-extrabold px-2 py-0.5 rounded uppercase">
-            Admin ERP
+          <span className="text-sm font-black text-white tracking-wide">Rankers Path</span>
+          <span className="text-[10px] bg-brand-yellow/20 text-brand-yellow font-extrabold px-1.5 py-0.5 rounded uppercase">
+            Admin
           </span>
         </div>
         <button
@@ -1251,11 +1402,17 @@ export default function App() {
           : 'hidden md:flex md:w-64 md:relative h-auto'
       }`}>
         <div className="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
-          <img
-            src="/assets/web/logo-header.svg"
-            alt="RankersPath"
-            className="h-8 w-auto object-contain brightness-110"
-          />
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/assets/web/logo.png"
+              alt="RankersPath"
+              className="h-9 w-auto object-contain"
+            />
+            <div className="flex flex-col leading-tight">
+              <span className="text-base font-black text-white tracking-wide">Rankers Path</span>
+              <span className="text-[10px] text-brand-yellow font-bold">Safalta Ka Sankalp</span>
+            </div>
+          </div>
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(false)}
@@ -1897,43 +2054,569 @@ export default function App() {
 
         {/* VIEW 2: Student Management */}
         {activeMenu === 'students' && (
-          <div className="mt-8 space-y-6 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm animate-in fade-in">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-              <h3 className="text-lg font-extrabold text-slate-900">All Registered Students ({students.length})</h3>
-              <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                <input
-                  type="text"
-                  placeholder="Search student or mobile..."
-                  className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-brand-yellow"
-                />
+          <div className="mt-8 space-y-6 animate-in fade-in">
+            {/* Top Header Card */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+              <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                    <Users className="w-6 h-6 text-brand-navy" />
+                    <span>Enrolled Coaching Students &amp; Portal Accounts</span>
+                    <span className="text-xs bg-brand-yellow/30 text-brand-navy font-bold px-2.5 py-1 rounded-full">
+                      {students.length} Total
+                    </span>
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                    Manage student logins for the online portal. Create new student accounts and directly send credentials on WhatsApp.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudentError('');
+                    setCreateStudentForm({
+                      fullName: '',
+                      email: '',
+                      mobile: '',
+                      targetStream: 'NEET',
+                      targetClass: 'Class 11',
+                      password: generateStrongPassword()
+                    });
+                    setIsCreateStudentModalOpen(true);
+                  }}
+                  className="px-5 py-3 bg-brand-navy hover:bg-[#07132e] text-brand-yellow font-extrabold text-xs sm:text-sm rounded-2xl shadow-md hover:shadow-lg transition flex items-center gap-2"
+                >
+                  <Plus className="w-4 h-4 text-brand-yellow" />
+                  <span>Create Student Account (नया छात्र जोड़ें)</span>
+                </button>
+              </div>
+
+              {/* Filters & Search Row */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
+                  {['ALL', 'NEET', 'IIT_JEE', 'FOUNDATION'].map(stream => (
+                    <button
+                      key={stream}
+                      type="button"
+                      onClick={() => setStudentStreamFilter(stream)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                        studentStreamFilter === stream
+                          ? 'bg-brand-navy text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {stream === 'ALL' ? 'All Streams' : stream.replace('_', '-')}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full sm:w-72">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <input
+                    type="text"
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                    placeholder="Search by name, email, mobile..."
+                    className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+                  />
+                  {studentSearch && (
+                    <button
+                      onClick={() => setStudentSearch('')}
+                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Table */}
+              <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+                      <th className="py-3 px-4">Student Info</th>
+                      <th className="py-3 px-4">Login Email (Portal ID)</th>
+                      <th className="py-3 px-4">Mobile Number</th>
+                      <th className="py-3 px-4">Target &amp; Class</th>
+                      <th className="py-3 px-4">Created Date</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                    {students
+                      .filter(s => {
+                        const q = studentSearch.toLowerCase().trim();
+                        const matchesSearch = !q || (
+                          (s.fullName && s.fullName.toLowerCase().includes(q)) ||
+                          (s.mobile && s.mobile.includes(q)) ||
+                          (s.email && s.email.toLowerCase().includes(q)) ||
+                          (s.targetClass && s.targetClass.toLowerCase().includes(q))
+                        );
+                        const matchesStream = studentStreamFilter === 'ALL' || s.targetStream === studentStreamFilter;
+                        return matchesSearch && matchesStream;
+                      })
+                      .map(s => (
+                        <tr key={s.id} className="hover:bg-slate-50/80 transition">
+                          <td className="py-3 px-4">
+                            <div className="font-bold text-slate-900">{s.fullName}</div>
+                            {s.studentId && (
+                              <div className="text-[10px] font-mono text-slate-400">ID: {s.studentId}</div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            {s.email ? (
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono text-slate-800 font-semibold">{s.email}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyText(s.email, 'Email copied!')}
+                                  title="Copy Email"
+                                  className="p-1 rounded hover:bg-slate-200 text-slate-400 hover:text-slate-700"
+                                >
+                                  <Copy className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-slate-400 italic">No email set</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 font-mono font-semibold text-slate-800">
+                            +91-{s.mobile}
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200 mr-1.5">
+                              {s.targetStream}
+                            </span>
+                            <span className="text-xs text-slate-500">{s.targetClass}</span>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-slate-500">
+                            {new Date(s.verifiedAt || s.createdAt || Date.now()).toLocaleDateString('en-IN', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric'
+                            })}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {/* WhatsApp Share Button */}
+                              <a
+                                href={getStudentWhatsAppUrl(s, '')}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Send Login Link & Reminder on WhatsApp"
+                                className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold rounded-lg border border-emerald-200 text-xs flex items-center gap-1 transition"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+                                <span className="hidden sm:inline">WhatsApp</span>
+                              </a>
+
+                              {/* Reset Password Button */}
+                              <button
+                                type="button"
+                                onClick={() => handleOpenResetPassword(s)}
+                                title="Reset Student Password"
+                                className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg text-xs flex items-center gap-1 transition"
+                              >
+                                <Key className="w-3.5 h-3.5 text-slate-600" />
+                                <span className="hidden sm:inline">Reset Pass</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    {students.length === 0 && (
+                      <tr>
+                        <td colSpan="6" className="py-8 text-center text-slate-400 text-xs">
+                          No student accounts found. Click "Create Student Account" to register students.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase text-[11px]">
-                    <th className="py-3 px-4">Student Name</th>
-                    <th className="py-3 px-4">Mobile Number</th>
-                    <th className="py-3 px-4">Class</th>
-                    <th className="py-3 px-4">Target Stream</th>
-                    <th className="py-3 px-4">Registration Date</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                  {students.map(s => (
-                    <tr key={s.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 font-bold text-slate-900">{s.fullName}</td>
-                      <td className="py-3 px-4 font-mono">+91-{s.mobile}</td>
-                      <td className="py-3 px-4">{s.targetClass}</td>
-                      <td className="py-3 px-4 font-bold text-brand-navy">{s.targetStream}</td>
-                      <td className="py-3 px-4 text-slate-500">{new Date(s.verifiedAt || Date.now()).toLocaleDateString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {/* MODAL 1: Create Student Account Modal */}
+            {isCreateStudentModalOpen && (
+              <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+                <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                    <div>
+                      <h4 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                        <Users className="w-5 h-5 text-brand-navy" />
+                        <span>Create Student Account (नया छात्र जोड़ें)</span>
+                      </h4>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Generate student credentials for login on https://rankerspath.co.in
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsCreateStudentModalOpen(false)}
+                      className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  {studentError && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">
+                      {studentError}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleCreateStudent} className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                        Student Full Name (छात्र का पूरा नाम) *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Priyanshu Sharma"
+                        value={createStudentForm.fullName}
+                        onChange={(e) => setCreateStudentForm({ ...createStudentForm, fullName: e.target.value })}
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                          Login Email ID (लॉगिन ईमेल) *
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          placeholder="student@example.com"
+                          value={createStudentForm.email}
+                          onChange={(e) => setCreateStudentForm({ ...createStudentForm, email: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+                        />
+                        <span className="text-[10px] text-slate-400 mt-0.5 block">Used by student to log in</span>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                          Mobile Number (मोबाइल नंबर) *
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          maxLength={10}
+                          placeholder="9826123456"
+                          value={createStudentForm.mobile}
+                          onChange={(e) => setCreateStudentForm({ ...createStudentForm, mobile: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+                        />
+                        <span className="text-[10px] text-slate-400 mt-0.5 block">For WhatsApp credentials</span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Target Stream</label>
+                        <select
+                          value={createStudentForm.targetStream}
+                          onChange={(e) => setCreateStudentForm({ ...createStudentForm, targetStream: e.target.value })}
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                        >
+                          <option value="NEET">NEET (Medical)</option>
+                          <option value="IIT_JEE">IIT-JEE (Main + Adv)</option>
+                          <option value="FOUNDATION">Foundation (Class 9-10)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Target Class</label>
+                        <select
+                          value={createStudentForm.targetClass}
+                          onChange={(e) => setCreateStudentForm({ ...createStudentForm, targetClass: e.target.value })}
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                        >
+                          <option value="Class 11">Class 11th</option>
+                          <option value="Class 12">Class 12th</option>
+                          <option value="Dropper">Dropper / Target</option>
+                          <option value="Class 10">Class 10th</option>
+                          <option value="Class 9">Class 9th</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-xs font-bold text-slate-700 uppercase">
+                          Set Password (पासवर्ड निर्धारित करें)
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setCreateStudentForm({ ...createStudentForm, password: generateStrongPassword() })}
+                          className="text-[11px] font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1"
+                        >
+                          <Zap className="w-3 h-3" />
+                          <span>Generate Strong Password</span>
+                        </button>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type={showPasswordInForm ? 'text' : 'password'}
+                          required
+                          placeholder="e.g. Rankers@7429"
+                          value={createStudentForm.password}
+                          onChange={(e) => setCreateStudentForm({ ...createStudentForm, password: e.target.value })}
+                          className="w-full px-4 py-2.5 pr-20 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPasswordInForm(!showPasswordInForm)}
+                          className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-700 font-bold"
+                        >
+                          {showPasswordInForm ? 'Hide' : 'Show'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setIsCreateStudentModalOpen(false)}
+                        className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={studentSubmitting}
+                        className="px-6 py-2.5 bg-brand-navy hover:bg-[#07132e] text-brand-yellow font-extrabold text-xs rounded-xl shadow transition flex items-center gap-2"
+                      >
+                        <Check className="w-4 h-4" />
+                        <span>{studentSubmitting ? 'Creating Account...' : 'Create Account & Generate Credentials'}</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {/* MODAL 2: Credentials Created & WhatsApp Share Modal */}
+            {createdStudentResult && (
+              <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+                <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6">
+                  <div className="text-center space-y-2">
+                    <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-inner">
+                      <CheckCircle2 className="w-8 h-8" />
+                    </div>
+                    <h4 className="text-xl font-black text-slate-900">Student Account Created!</h4>
+                    <p className="text-xs text-slate-500">
+                      Login credentials have been generated. Send them directly to the student via WhatsApp or copy to clipboard.
+                    </p>
+                  </div>
+
+                  {/* Credentials Highlight Card */}
+                  <div className="bg-gradient-to-br from-slate-900 to-[#0B1B3D] text-white p-5 rounded-2xl space-y-3 border border-amber-400/30 shadow-lg">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                      <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider">Rankers Path Student Credentials</span>
+                      <span className="text-[10px] text-slate-300 font-mono">Indore Campus</span>
+                    </div>
+
+                    <div className="space-y-1.5 text-xs sm:text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Student Name:</span>
+                        <strong className="text-white">{createdStudentResult.student.fullName}</strong>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Portal Login Email:</span>
+                        <strong className="font-mono text-amber-300">{createdStudentResult.student.email}</strong>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-400">Assigned Password:</span>
+                        <span className="font-mono font-black text-base text-emerald-300 bg-white/10 px-2.5 py-0.5 rounded-lg border border-emerald-400/40">
+                          {createdStudentResult.plainPassword}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Registered Mobile:</span>
+                        <span className="font-mono text-white">+91-{createdStudentResult.student.mobile}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Course &amp; Class:</span>
+                        <span className="text-white font-semibold">{createdStudentResult.student.targetStream} ({createdStudentResult.student.targetClass})</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="space-y-3">
+                    <a
+                      href={getStudentWhatsAppUrl(createdStudentResult.student, createdStudentResult.plainPassword)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm rounded-xl shadow-lg transition flex items-center justify-center gap-2"
+                    >
+                      <MessageCircle className="w-5 h-5" />
+                      <span>Send Credentials on WhatsApp (व्हाट्सएप पर भेजें)</span>
+                    </a>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const creds = `🎓 Rankers Path - Student Portal Credentials\nName: ${createdStudentResult.student.fullName}\nPortal: https://rankerspath.co.in\nLogin Email: ${createdStudentResult.student.email}\nPassword: ${createdStudentResult.plainPassword}\nTarget: ${createdStudentResult.student.targetStream} (${createdStudentResult.student.targetClass})\nHelpline: +91 9131435511`;
+                          handleCopyText(creds, 'Credentials copied to clipboard!');
+                        }}
+                        className="py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                      >
+                        <Copy className="w-4 h-4 text-slate-500" />
+                        <span>Copy Credentials</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setCreatedStudentResult(null)}
+                        className="py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition"
+                      >
+                        Done / Close
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MODAL 3: Reset Student Password Modal */}
+            {isResetPasswordModalOpen && studentToReset && (
+              <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+                <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                    <div>
+                      <h4 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                        <Key className="w-5 h-5 text-amber-500" />
+                        <span>Reset Student Password</span>
+                      </h4>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        For student: <strong>{studentToReset.fullName}</strong> ({studentToReset.email})
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsResetPasswordModalOpen(false);
+                        setStudentToReset(null);
+                        setResetPasswordResult(null);
+                      }}
+                      className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  {studentError && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">
+                      {studentError}
+                    </div>
+                  )}
+
+                  {!resetPasswordResult ? (
+                    <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-xs font-bold text-slate-700 uppercase">
+                            New Password
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setNewPasswordInput(generateStrongPassword())}
+                            className="text-[11px] font-bold text-amber-600 hover:text-amber-800 flex items-center gap-1"
+                          >
+                            <Zap className="w-3 h-3" />
+                            <span>Auto-Generate</span>
+                          </button>
+                        </div>
+                        <div className="relative">
+                          <input
+                            type={showResetPassword ? 'text' : 'password'}
+                            required
+                            value={newPasswordInput}
+                            onChange={(e) => setNewPasswordInput(e.target.value)}
+                            placeholder="Enter new password"
+                            className="w-full px-4 py-2.5 pr-20 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowResetPassword(!showResetPassword)}
+                            className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-700 font-bold"
+                          >
+                            {showResetPassword ? 'Hide' : 'Show'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsResetPasswordModalOpen(false);
+                            setStudentToReset(null);
+                          }}
+                          className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={studentSubmitting}
+                          className="px-5 py-2.5 bg-brand-navy hover:bg-[#07132e] text-brand-yellow font-extrabold text-xs rounded-xl shadow transition"
+                        >
+                          {studentSubmitting ? 'Updating...' : 'Save & Update Password'}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-1">
+                        <CheckCircle2 className="w-6 h-6 text-emerald-600 mx-auto" />
+                        <h5 className="font-extrabold text-emerald-900 text-sm">Password Updated Successfully!</h5>
+                        <p className="text-xs text-emerald-700 font-mono">
+                          New Password: <strong>{resetPasswordResult.plainPassword}</strong>
+                        </p>
+                      </div>
+
+                      <a
+                        href={getStudentWhatsAppUrl(studentToReset, resetPasswordResult.plainPassword)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow transition flex items-center justify-center gap-2"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        <span>Send New Password on WhatsApp</span>
+                      </a>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsResetPasswordModalOpen(false);
+                          setStudentToReset(null);
+                          setResetPasswordResult(null);
+                        }}
+                        className="w-full py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Toast feedback */}
+            {copyToast && (
+              <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white font-bold text-xs py-3 px-5 rounded-2xl shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2">
+                <Check className="w-4 h-4 text-emerald-400" />
+                <span>{copyToast}</span>
+              </div>
+            )}
           </div>
         )}
 

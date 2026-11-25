@@ -73,12 +73,18 @@ export default function RSATPaymentModal({
   const [feeConfig, setFeeConfig] = useState(null);
 
   // Direct In-Modal Authentication state
-  const [authMode, setAuthMode] = useState('SIGNIN'); // 'SIGNIN' or 'SIGNUP'
+  const [authMode, setAuthMode] = useState('SIGNIN'); // 'SIGNIN', 'SIGNUP', or 'FORGOT'
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+  const [rsatForgotStep, setRsatForgotStep] = useState('REQUEST'); // 'REQUEST', 'VERIFY'
+  const [rsatForgotOtp, setRsatForgotOtp] = useState('');
+  const [rsatNewPassword, setRsatNewPassword] = useState('');
+  const [rsatConfirmPassword, setRsatConfirmPassword] = useState('');
+  const [rsatDevOtp, setRsatDevOtp] = useState('');
+  const [rsatSuccessMsg, setRsatSuccessMsg] = useState('');
 
   // Load Admin-configured fee structure
   useEffect(() => {
@@ -208,6 +214,67 @@ export default function RSATPaymentModal({
       }
     } catch (err) {
       setAuthError(err.message || 'Sign up request failed.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleRsatRequestOtp = async (e) => {
+    if (e) e.preventDefault();
+    setAuthError('');
+    if (!authEmail.trim() || !authEmail.includes('@')) {
+      setAuthError('Please enter a valid registered email address');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const res = await api.requestStudentPasswordResetOtp(authEmail.trim());
+      if (res.success) {
+        if (res.data?.devOtp) setRsatDevOtp(res.data.devOtp);
+        setRsatForgotStep('VERIFY');
+      } else {
+        setAuthError(res.message || 'No student found with this email');
+      }
+    } catch (err) {
+      setAuthError(err.message || 'Error requesting OTP');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleRsatResetPassword = async (e) => {
+    if (e) e.preventDefault();
+    setAuthError('');
+    if (rsatForgotOtp.trim().length !== 5) {
+      setAuthError('Please enter the 5-digit OTP sent to your email');
+      return;
+    }
+    if (rsatNewPassword.length < 6) {
+      setAuthError('Password must be at least 6 characters');
+      return;
+    }
+    if (rsatNewPassword !== rsatConfirmPassword) {
+      setAuthError('Passwords do not match');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const res = await api.resetStudentPassword({
+        email: authEmail.trim().toLowerCase(),
+        otp: rsatForgotOtp.trim(),
+        newPassword: rsatNewPassword,
+        confirmPassword: rsatConfirmPassword
+      });
+      if (res.success) {
+        setRsatSuccessMsg('Password updated successfully! Please log in.');
+        setAuthPassword(rsatNewPassword);
+        setAuthMode('SIGNIN');
+        setRsatForgotStep('REQUEST');
+      } else {
+        setAuthError(res.message || 'Failed to update password');
+      }
+    } catch (err) {
+      setAuthError(err.message || 'Error updating password');
     } finally {
       setAuthLoading(false);
     }
@@ -744,6 +811,14 @@ export default function RSATPaymentModal({
                     </button>
                   </div>
 
+                  {/* Auth Success Banner */}
+                  {rsatSuccessMsg && (
+                    <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center gap-2 font-semibold">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                      <span>{rsatSuccessMsg}</span>
+                    </div>
+                  )}
+
                   {/* Auth Error Banner */}
                   {authError && (
                     <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-center gap-2 font-semibold">
@@ -774,9 +849,23 @@ export default function RSATPaymentModal({
                         </div>
 
                         <div>
-                          <label className="block text-xs font-bold text-slate-900 mb-1">
-                            Student Password *
-                          </label>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="block text-xs font-bold text-slate-900">
+                              Student Password *
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAuthMode('FORGOT');
+                                setRsatForgotStep('REQUEST');
+                                setAuthError('');
+                                setRsatSuccessMsg('');
+                              }}
+                              className="text-[11px] font-bold text-amber-600 hover:text-amber-800 hover:underline"
+                            >
+                              Forgot Password?
+                            </button>
+                          </div>
                           <div className="relative">
                             <input
                               type={showPassword ? 'text' : 'password'}
@@ -808,6 +897,7 @@ export default function RSATPaymentModal({
                           onClick={() => {
                             setAuthMode('SIGNUP');
                             setAuthError('');
+                            setRsatSuccessMsg('');
                           }}
                           className="text-xs text-brand-navy font-bold hover:underline"
                         >
@@ -830,6 +920,116 @@ export default function RSATPaymentModal({
                         </button>
                       </div>
                     </form>
+                  ) : authMode === 'FORGOT' ? (
+                    <div className="space-y-4">
+                      {rsatForgotStep === 'REQUEST' ? (
+                        <form onSubmit={handleRsatRequestOtp} className="space-y-4">
+                          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 text-center">
+                            Enter your registered student email to receive a <strong>5-digit OTP</strong>.
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-slate-900 mb-1">
+                              Registered Email Address *
+                            </label>
+                            <div className="relative">
+                              <input
+                                type="email"
+                                required
+                                placeholder="student@example.com"
+                                value={authEmail}
+                                onChange={(e) => setAuthEmail(e.target.value)}
+                                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+                              />
+                              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between pt-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAuthMode('SIGNIN');
+                                setAuthError('');
+                              }}
+                              className="text-xs text-slate-500 hover:text-slate-800 underline"
+                            >
+                              Back to Login
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={authLoading}
+                              className="px-5 py-2.5 bg-brand-navy text-brand-yellow rounded-xl font-bold text-xs"
+                            >
+                              {authLoading ? 'Sending OTP...' : 'Send 5-Digit OTP'}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <form onSubmit={handleRsatResetPassword} className="space-y-3">
+                          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 text-center">
+                            Enter the 5-digit OTP sent to: <strong>{authEmail}</strong>
+                            {rsatDevOtp && <div className="font-mono mt-1 font-bold">Dev Code: {rsatDevOtp}</div>}
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-slate-900 mb-1 text-center">
+                              5-Digit OTP *
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={5}
+                              required
+                              value={rsatForgotOtp}
+                              onChange={(e) => setRsatForgotOtp(e.target.value.replace(/\D/g, ''))}
+                              placeholder="12345"
+                              className="w-full py-2.5 text-center text-xl font-mono font-bold tracking-widest rounded-xl border border-slate-300"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-slate-900 mb-1">New Password *</label>
+                            <input
+                              type="password"
+                              required
+                              placeholder="Min 6 characters"
+                              value={rsatNewPassword}
+                              onChange={(e) => setRsatNewPassword(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-slate-900 mb-1">Confirm New Password *</label>
+                            <input
+                              type="password"
+                              required
+                              placeholder="Confirm new password"
+                              value={rsatConfirmPassword}
+                              onChange={(e) => setRsatConfirmPassword(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-between pt-2">
+                            <button
+                              type="button"
+                              onClick={() => setRsatForgotStep('REQUEST')}
+                              className="text-xs text-slate-500 hover:text-slate-800 underline"
+                            >
+                              Resend OTP
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={authLoading}
+                              className="px-5 py-2.5 bg-brand-navy text-brand-yellow rounded-xl font-bold text-xs"
+                            >
+                              {authLoading ? 'Updating...' : 'Update Password & Login'}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
                   ) : (
                     <form onSubmit={handleStudentSignup} className="space-y-4">
                       {/* 1. Full Name & Mobile */}

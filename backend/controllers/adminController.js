@@ -1,3 +1,4 @@
+const bcrypt = require('bcryptjs');
 const { collections } = require('../config/db');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 
@@ -86,6 +87,107 @@ async function getAllStudents(req, res, next) {
     }
 
     return successResponse(res, 'Students retrieved', students.reverse());
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Create a new Student Account (Admin / Coaching Center)
+ * Endpoint: POST /api/admin/students
+ */
+async function createStudent(req, res, next) {
+  try {
+    const { fullName, email, mobile, targetStream, targetClass, password } = req.body;
+
+    if (!fullName || !fullName.trim()) {
+      return errorResponse(res, 'Student full name is required', 400);
+    }
+    if (!email || !email.trim() || !email.includes('@')) {
+      return errorResponse(res, 'A valid email address is required (used for student portal login)', 400);
+    }
+    if (!mobile || String(mobile).replace(/\D/g, '').length < 10) {
+      return errorResponse(res, 'A valid 10-digit mobile number is required', 400);
+    }
+
+    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanMobile = String(mobile).replace(/\D/g, '').slice(-10);
+
+    // Check if account already exists with this email or mobile
+    const existing = collections.users.findOne({ email: cleanEmail }) ||
+                     collections.users.findOne({ mobile: cleanMobile });
+
+    if (existing) {
+      return errorResponse(
+        res,
+        `An account already exists with this ${existing.email === cleanEmail ? 'email address' : 'mobile number'} (${existing.fullName})`,
+        409
+      );
+    }
+
+    // Determine password: use provided password or auto-generate readable one
+    const plainPassword = (password && password.trim()) ? password.trim() : `Rankers@${Math.floor(1000 + Math.random() * 9000)}`;
+    const hashedPassword = await bcrypt.hash(plainPassword, 10);
+    const studentCode = `RP-${Date.now().toString().slice(-6)}`;
+
+    const newStudent = collections.users.create({
+      fullName: fullName.trim(),
+      email: cleanEmail,
+      mobile: cleanMobile,
+      role: 'student',
+      targetStream: targetStream || 'NEET',
+      targetClass: targetClass || 'Class 11',
+      password: hashedPassword,
+      studentId: studentCode,
+      originExam: 'COACHING_ENROLLED',
+      isEnrolled: true,
+      admissionStatus: 'ENROLLED',
+      createdAt: new Date().toISOString(),
+      verifiedAt: new Date().toISOString()
+    });
+
+    console.log(`✅ Admin created student: ${newStudent.fullName} (${newStudent.email}, Mobile: ${newStudent.mobile})`);
+
+    return successResponse(res, 'Student account created successfully', {
+      student: newStudent,
+      plainPassword // Returned to admin so they can send via WhatsApp or copy
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Reset a Student's Password by Admin
+ * Endpoint: POST /api/admin/students/:id/reset-password
+ */
+async function resetStudentPassword(req, res, next) {
+  try {
+    const studentId = req.params.id;
+    const { newPassword } = req.body;
+
+    const student = collections.users.findById(studentId) ||
+                    collections.users.findOne({ id: studentId }) ||
+                    collections.users.findOne({ email: String(studentId).toLowerCase() });
+
+    if (!student) {
+      return errorResponse(res, 'Student account not found', 404);
+    }
+
+    const plainPassword = (newPassword && newPassword.trim()) ? newPassword.trim() : `Rankers@${Math.floor(1000 + Math.random() * 9000)}`;
+    const hashedPassword = await bcrypt.hash(plainPassword, 10);
+
+    const updated = collections.users.findByIdAndUpdate(student.id, {
+      password: hashedPassword,
+      updatedAt: new Date().toISOString()
+    });
+
+    console.log(`🔐 Admin reset password for student: ${student.fullName} (${student.email})`);
+
+    return successResponse(res, 'Password reset successfully', {
+      student: updated,
+      plainPassword
+    });
   } catch (err) {
     next(err);
   }
@@ -822,6 +924,8 @@ async function exportDirectorExamSheet(req, res, next) {
 module.exports = {
   getDashboardStats,
   getAllStudents,
+  createStudent,
+  resetStudentPassword,
   getAllPayments,
   saveCentre,
   scanQRAttendance,

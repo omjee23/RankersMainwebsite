@@ -3,6 +3,8 @@ const router = express.Router();
 const {
   getDashboardStats,
   getAllStudents,
+  createStudent,
+  resetStudentPassword,
   getAllPayments,
   saveCentre,
   scanQRAttendance,
@@ -31,6 +33,8 @@ router.use(roleMiddleware(['admin', 'superadmin', 'teacher']));
 
 router.get('/stats', getDashboardStats);
 router.get('/students', getAllStudents);
+router.post('/students', createStudent);
+router.post('/students/:id/reset-password', resetStudentPassword);
 router.get('/payments', getAllPayments);
 router.get('/submissions', getExamSubmissions);
 router.put('/submissions/:id', updateExamSubmission);

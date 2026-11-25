@@ -27,11 +27,21 @@ export default function Footer({
           
           {/* Brand Col */}
           <div className="lg:col-span-2 space-y-4">
-            <img
-              src="/assets/web/footer-logo.png"
-              alt="Rankers Path"
-              className="h-10 w-auto object-contain brightness-110"
-            />
+            <div className="flex items-center gap-3">
+              <img
+                src="/assets/web/logo.png"
+                alt="Rankers Path"
+                className="h-12 w-auto object-contain"
+              />
+              <div className="flex flex-col justify-center leading-none">
+                <span className="text-xl font-black italic tracking-wide text-white font-sans">
+                  RANKERS<span className="text-[#009FE3]">PATH</span>
+                </span>
+                <span className="text-[10px] font-bold text-brand-yellow italic tracking-wider mt-1">
+                  Safalta Ka Sankalp
+                </span>
+              </div>
+            </div>
             <p className="text-slate-400 text-sm leading-relaxed max-w-sm">
               NEET &amp; IIT-JEE coaching institute in Vijay Nagar, Indore. 
               Led by founding faculty with 25+ years of experience each who personally teach every single batch.

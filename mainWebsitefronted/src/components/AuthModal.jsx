@@ -1,90 +1,164 @@
 import React, { useState } from 'react';
-import { X, Phone, Lock, CheckCircle2, User, Key, ArrowRight, ShieldCheck, HelpCircle } from 'lucide-react';
+import {
+  X,
+  Lock,
+  Mail,
+  Key,
+  ArrowRight,
+  ShieldCheck,
+  CheckCircle2,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  Sparkles
+} from 'lucide-react';
 import { api } from '../services/api';
 
 export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
-  const [authMode, setAuthMode] = useState('ENROLLED_ID'); // 'ENROLLED_ID' or 'MOBILE_OTP'
-  const [step, setStep] = useState('MOBILE'); // MOBILE, OTP
-  const [mobile, setMobile] = useState('');
-  const [otp, setOtp] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [targetClass, setTargetClass] = useState('Class 11');
-  const [targetStream, setTargetStream] = useState('NEET');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  // Mode: 'LOGIN' or 'FORGOT_PASSWORD'
+  const [authMode, setAuthMode] = useState('LOGIN');
+
+  // Login form state
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+
+  // Forgot password form state
+  const [forgotStep, setForgotStep] = useState('REQUEST_OTP'); // 'REQUEST_OTP', 'VERIFY_OTP', 'SUCCESS'
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [devOtpCode, setDevOtpCode] = useState('');
 
-  // Enrolled Student State (Rankers@XXXX)
-  const [studentId, setStudentId] = useState('');
-  const [studentPassword, setStudentPassword] = useState('');
-
-  const handleStudentIdLogin = async (e) => {
-    e.preventDefault();
-    setError('');
-    if (!studentId || !studentPassword) {
-      setError('Please enter both your Student ID (Rankers@XXXX) and Password');
-      return;
-    }
-
-    setLoading(true);
-    const res = await api.studentIdLogin(studentId, studentPassword);
-    setLoading(false);
-
-    if (res.success && res.data?.user) {
-      onLoginSuccess(res.data.user);
-      onClose();
-    } else {
-      setError(res.message || 'Login failed. Please verify your Student ID and Password.');
-    }
-  };
+  // UI state
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [infoMessage, setInfoMessage] = useState('');
 
   if (!isOpen) return null;
 
-  const handleSendOtp = async (e) => {
+  // Handle Student Login
+  const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
-    const cleanMobile = mobile.replace(/\D/g, '').slice(-10);
-    if (cleanMobile.length !== 10) {
-      setError('Please enter a valid 10-digit mobile number');
+    if (!loginIdentifier.trim() || !loginPassword.trim()) {
+      setError('Please enter your registered Email and Password.');
       return;
     }
 
     setLoading(true);
-    const res = await api.requestOtp(cleanMobile);
-    setLoading(false);
+    try {
+      const res = await api.studentEmailLogin({
+        email: loginIdentifier.trim(),
+        password: loginPassword.trim(),
+        originExam: 'PORTAL'
+      });
+      setLoading(false);
 
-    if (res.success) {
-      if (res.data?.devOtp) setDevOtpCode(res.data.devOtp);
-      setStep('OTP');
-    } else {
-      setError(res.message || 'Failed to send OTP');
+      if (res.success && res.data?.user) {
+        onLoginSuccess(res.data.user);
+        onClose();
+      } else {
+        setError(res.message || 'Invalid email or password. Please verify your credentials or use Forgot Password.');
+      }
+    } catch (err) {
+      setLoading(false);
+      setError(err.message || 'Login failed. Please check your network connection.');
     }
   };
 
-  const handleVerifyOtp = async (e) => {
+  // Step 1: Request 5-digit OTP
+  const handleRequestOtp = async (e) => {
     e.preventDefault();
     setError('');
-    if (!otp || otp.length < 4) {
-      setError('Please enter the 6-digit OTP received on your mobile');
+    setInfoMessage('');
+    const cleanEmail = forgotEmail.trim().toLowerCase();
+
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setError('Please enter your valid registered student email address.');
       return;
     }
 
     setLoading(true);
-    const res = await api.verifyOtpAndLogin({
-      mobile,
-      otp,
-      fullName: fullName || 'Rankers Student',
-      targetClass,
-      targetStream
-    });
-    setLoading(false);
+    try {
+      const res = await api.requestStudentPasswordResetOtp(cleanEmail);
+      setLoading(false);
 
-    if (res.success) {
-      onLoginSuccess(res.data.user);
-      onClose();
-    } else {
-      setError(res.message || 'Invalid OTP');
+      if (res.success) {
+        if (res.data?.devOtp) setDevOtpCode(res.data.devOtp);
+        setInfoMessage(res.message || '5-digit OTP sent to your email.');
+        setForgotStep('VERIFY_OTP');
+      } else {
+        setError(res.message || 'No student account found with this email.');
+      }
+    } catch (err) {
+      setLoading(false);
+      setError(err.message || 'Failed to request OTP. Please try again.');
     }
+  };
+
+  // Step 2: Verify OTP and Reset Password
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    setError('');
+    const cleanOtp = forgotOtp.trim();
+
+    if (cleanOtp.length !== 5) {
+      setError('Please enter the 5-digit OTP received on your email.');
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      setError('New password must be at least 6 characters long.');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError('New password and confirm password do not match.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await api.resetStudentPassword({
+        email: forgotEmail.trim().toLowerCase(),
+        otp: cleanOtp,
+        newPassword,
+        confirmPassword
+      });
+      setLoading(false);
+
+      if (res.success) {
+        setForgotStep('SUCCESS');
+      } else {
+        setError(res.message || 'Invalid or expired OTP. Please try again.');
+      }
+    } catch (err) {
+      setLoading(false);
+      setError(err.message || 'Failed to reset password. Please try again.');
+    }
+  };
+
+  const switchToForgot = () => {
+    setError('');
+    setInfoMessage('');
+    if (loginIdentifier.includes('@')) {
+      setForgotEmail(loginIdentifier.trim());
+    }
+    setForgotStep('REQUEST_OTP');
+    setAuthMode('FORGOT_PASSWORD');
+  };
+
+  const switchToLogin = () => {
+    setError('');
+    setInfoMessage('');
+    if (forgotEmail) {
+      setLoginIdentifier(forgotEmail);
+    }
+    setAuthMode('LOGIN');
+    setForgotStep('REQUEST_OTP');
   };
 
   return (
@@ -92,236 +166,296 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
       <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden">
         
         {/* Header */}
-        <div className="bg-gradient-to-r from-brand-navy to-brand-navyCard p-6 text-white text-center relative">
+        <div className="bg-gradient-to-r from-brand-navy to-[#0B1B3D] p-6 text-white text-center relative">
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 rounded-full hover:bg-white/10 text-slate-300 hover:text-white"
+            type="button"
+            className="absolute top-4 right-4 p-1.5 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition"
           >
             <X className="w-5 h-5" />
           </button>
           
-          <div className="w-12 h-12 rounded-2xl bg-brand-yellow/20 text-brand-yellow flex items-center justify-center mx-auto mb-2">
-            <Lock className="w-6 h-6" />
+          <div className="w-12 h-12 rounded-2xl bg-brand-yellow/20 text-brand-yellow flex items-center justify-center mx-auto mb-2.5 shadow-inner">
+            {authMode === 'LOGIN' ? (
+              <Lock className="w-6 h-6" />
+            ) : (
+              <Key className="w-6 h-6" />
+            )}
           </div>
-          <h3 className="text-xl font-extrabold text-white">Student Portal Access</h3>
-          <p className="text-xs text-slate-300 mt-0.5">Enrolled Student ID or Applicant Mobile Verification</p>
-        </div>
-
-        {/* Dual Tab Switcher: Enrolled Student ID vs Mobile OTP (Sign In / Sign Up) */}
-        <div className="grid grid-cols-2 bg-slate-100 p-1.5 border-b border-slate-200 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => { setAuthMode('ENROLLED_ID'); setError(''); }}
-            className={`py-2.5 px-2 rounded-xl transition flex items-center justify-center gap-1.5 text-center ${
-              authMode === 'ENROLLED_ID'
-                ? 'bg-white text-brand-navy shadow-sm font-black'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Key className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-            <span className="truncate">Student ID Login</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => { setAuthMode('MOBILE_OTP'); setError(''); }}
-            className={`py-2.5 px-2 rounded-xl transition flex items-center justify-center gap-1.5 text-center ${
-              authMode === 'MOBILE_OTP'
-                ? 'bg-white text-brand-navy shadow-sm font-black'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Phone className="w-3.5 h-3.5 text-brand-navy flex-shrink-0" />
-            <span className="truncate">Mobile OTP Sign In/Up</span>
-          </button>
+          <h3 className="text-xl font-extrabold text-white">
+            {authMode === 'LOGIN' ? 'Student Portal Login' : 'Reset Student Password'}
+          </h3>
+          <p className="text-xs text-brand-yellow font-semibold mt-0.5">
+            {authMode === 'LOGIN'
+              ? 'Safalta Ka Sankalp • Enrolled Coaching Students'
+              : 'Secure 5-Digit Email Verification'}
+          </p>
         </div>
 
         {/* Body */}
-        <div className="p-6 sm:p-8">
+        <div className="p-6 sm:p-8 space-y-4">
           
           {error && (
-            <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">
-              {error}
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 flex items-start gap-2 animate-in fade-in">
+              <AlertCircle className="w-4 h-4 text-rose-500 flex-shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {infoMessage && (
+            <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800 flex items-start gap-2 animate-in fade-in">
+              <Sparkles className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+              <span>{infoMessage}</span>
             </div>
           )}
 
           {/* ========================================================= */}
-          {/* TAB 1: ENROLLED STUDENT LOGIN (STUDENT ID & PASSWORD) */}
+          {/* VIEW A: LOGIN ONLY (EMAIL & PASSWORD) */}
           {/* ========================================================= */}
-          {authMode === 'ENROLLED_ID' ? (
-            <div className="space-y-4">
-              <form onSubmit={handleStudentIdLogin} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Student ID (Issued at Admission)
-                  </label>
-                  <div className="relative">
-                    <Key className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Rankers@1001"
-                      value={studentId}
-                      onChange={(e) => setStudentId(e.target.value)}
-                      className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm font-mono font-bold text-brand-navy focus:ring-2 focus:ring-brand-yellow focus:outline-none"
-                    />
-                  </div>
-                  <span className="text-[10px] text-slate-400 mt-1 block">
-                    Format: <strong className="font-mono">Rankers@XXXX</strong> (provided by admin upon admission)
-                  </span>
+          {authMode === 'LOGIN' ? (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Registered Email Address (लॉगिन ईमेल) *
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type="email"
+                    required
+                    autoFocus
+                    placeholder="student@example.com"
+                    value={loginIdentifier}
+                    onChange={(e) => setLoginIdentifier(e.target.value)}
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm font-medium text-slate-900 focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+                  />
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                    <input
-                      type="password"
-                      required
-                      placeholder="Enter your student password"
-                      value={studentPassword}
-                      onChange={(e) => setStudentPassword(e.target.value)}
-                      className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-brand-yellow focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-3.5 bg-brand-navy hover:bg-[#081533] text-brand-yellow rounded-xl font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2 mt-2"
-                >
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  <span>{loading ? 'Authenticating...' : 'Enter Enrolled Student Portal'}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </form>
-
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-500 flex items-start gap-2">
-                <HelpCircle className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
-                <span>
-                  Haven't taken classroom admission yet? Switch to <strong>"Mobile OTP Sign In/Up"</strong> tab to access scholarship tests, RSAT, or register.
-                </span>
-              </div>
-            </div>
-          ) : step === 'MOBILE' ? (
-            <div className="space-y-4">
-              <form onSubmit={handleSendOtp} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Candidate Full Name
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Priyanshu Patidar"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-yellow"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    10-Digit Mobile Number
-                  </label>
-                  <div className="relative">
-                    <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                    <input
-                      type="tel"
-                      required
-                      maxLength={10}
-                      placeholder="9826123456"
-                      value={mobile}
-                      onChange={(e) => setMobile(e.target.value)}
-                      className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-brand-yellow"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Target</label>
-                    <select
-                      value={targetStream}
-                      onChange={(e) => setTargetStream(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white font-semibold"
-                    >
-                      <option value="NEET">NEET (UG)</option>
-                      <option value="IIT_JEE">IIT-JEE</option>
-                      <option value="FOUNDATION">Foundation</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Class</label>
-                    <select
-                      value={targetClass}
-                      onChange={(e) => setTargetClass(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white font-semibold"
-                    >
-                      <option value="Class 11">Class 11th</option>
-                      <option value="Class 12">Class 12th</option>
-                      <option value="Dropper">Dropper</option>
-                      <option value="Class 10">Class 10th</option>
-                      <option value="Class 9">Class 9th</option>
-                    </select>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-3.5 bg-brand-yellow hover:bg-[#e6a500] text-brand-navy rounded-xl font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2 mt-2"
-                >
-                  <span>{loading ? 'Sending SMS OTP...' : 'Send OTP (Sign In / Sign Up)'}</span>
-                </button>
-              </form>
-            </div>
-          ) : (
-            <form onSubmit={handleVerifyOtp} className="space-y-4">
-              <div className="text-center space-y-1.5">
-                <p className="text-xs text-slate-500">
-                  Enter 6-digit OTP sent to <strong className="text-slate-900">+91-{mobile}</strong>
-                </p>
               </div>
 
               <div>
-                <input
-                  type="text"
-                  maxLength={6}
-                  required
-                  autoFocus
-                  placeholder="&bull; &bull; &bull; &bull; &bull; &bull;"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  className="w-full py-3.5 text-center text-2xl font-mono font-black tracking-widest rounded-xl border-2 border-brand-yellow focus:ring-4 focus:ring-brand-yellow/20"
-                />
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-bold text-slate-700 uppercase">
+                    Password (पासवर्ड) *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={switchToForgot}
+                    className="text-xs font-bold text-amber-600 hover:text-amber-800 hover:underline"
+                  >
+                    Forgot Password? (पासवर्ड भूल गए?)
+                  </button>
+                </div>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type={showLoginPassword ? 'text' : 'password'}
+                    required
+                    placeholder="Enter your student password"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    className="w-full pl-10 pr-12 py-3 rounded-xl border border-slate-300 text-sm font-medium text-slate-900 focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPassword(!showLoginPassword)}
+                    className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-700"
+                  >
+                    {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3.5 bg-brand-navy hover:bg-brand-navyLight text-brand-yellow rounded-xl font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2"
+                className="w-full py-3.5 bg-brand-navy hover:bg-[#081533] text-brand-yellow rounded-xl font-extrabold text-sm shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 mt-2"
               >
-                <CheckCircle2 className="w-4 h-4 text-brand-yellow" />
-                <span>{loading ? 'Verifying...' : 'Verify OTP & Enter Student Portal'}</span>
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>{loading ? 'Authenticating...' : 'Enter Student Portal'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+              {/* Informative Coaching Notice */}
+              <div className="mt-4 p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-[11px] text-slate-600 space-y-1">
+                <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                  <span>Coaching Enrolled Students Notice</span>
+                </div>
+                <p className="leading-relaxed text-slate-500">
+                  Student portal accounts are generated by the institute administration upon admission and delivered via WhatsApp. If you need your login credentials or assistance, please contact the admissions desk at <strong className="text-slate-800">+91 9131435511</strong>.
+                </p>
+              </div>
+            </form>
+          ) : forgotStep === 'REQUEST_OTP' ? (
+            /* ========================================================= */
+            /* VIEW B1: FORGOT PASSWORD - STEP 1 (REQUEST OTP) */
+            /* ========================================================= */
+            <form onSubmit={handleRequestOtp} className="space-y-4">
+              <div className="text-center space-y-1">
+                <p className="text-xs text-slate-600">
+                  Enter your registered student email address. We will send a <strong>5-digit verification code (OTP)</strong> to reset your password.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Registered Email Address *
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type="email"
+                    required
+                    autoFocus
+                    placeholder="student@example.com"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3.5 bg-brand-navy hover:bg-[#081533] text-brand-yellow rounded-xl font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2"
+              >
+                <Mail className="w-4 h-4 text-brand-yellow" />
+                <span>{loading ? 'Sending 5-Digit OTP...' : 'Send 5-Digit OTP'}</span>
               </button>
 
               <div className="text-center pt-2">
                 <button
                   type="button"
-                  onClick={() => setStep('MOBILE')}
-                  className="text-xs text-slate-500 hover:text-slate-800 underline"
+                  onClick={switchToLogin}
+                  className="text-xs text-slate-500 hover:text-slate-800 font-bold underline"
                 >
-                  Change Mobile Number
+                  Back to Student Login
                 </button>
               </div>
             </form>
+          ) : forgotStep === 'VERIFY_OTP' ? (
+            /* ========================================================= */
+            /* VIEW B2: FORGOT PASSWORD - STEP 2 (ENTER OTP & RESET) */
+            /* ========================================================= */
+            <form onSubmit={handleResetPassword} className="space-y-4">
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-center">
+                <p className="text-xs text-amber-900">
+                  Enter the 5-digit code sent to: <strong className="font-mono">{forgotEmail}</strong>
+                </p>
+                {devOtpCode && (
+                  <p className="text-[11px] text-amber-700 font-mono mt-0.5">
+                    Code: <strong>{devOtpCode}</strong>
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1 text-center">
+                  5-Digit Verification Code (OTP) *
+                </label>
+                <input
+                  type="text"
+                  maxLength={5}
+                  required
+                  autoFocus
+                  placeholder="&bull; &bull; &bull; &bull; &bull;"
+                  value={forgotOtp}
+                  onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, ''))}
+                  className="w-full py-3 text-center text-2xl font-mono font-black tracking-widest rounded-xl border-2 border-brand-yellow focus:ring-4 focus:ring-brand-yellow/20 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  New Password *
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    required
+                    placeholder="Min 6 characters"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full pl-10 pr-12 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    className="absolute right-3.5 top-3 text-slate-400 hover:text-slate-700"
+                  >
+                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Confirm New Password *
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    required
+                    placeholder="Re-enter new password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3.5 bg-brand-navy hover:bg-[#081533] text-brand-yellow rounded-xl font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>{loading ? 'Updating Password...' : 'Verify OTP & Update Password'}</span>
+              </button>
+
+              <div className="flex items-center justify-between text-xs pt-2">
+                <button
+                  type="button"
+                  onClick={() => setForgotStep('REQUEST_OTP')}
+                  className="text-slate-500 hover:text-slate-800 underline"
+                >
+                  Resend OTP / Change Email
+                </button>
+                <button
+                  type="button"
+                  onClick={switchToLogin}
+                  className="text-amber-600 font-bold hover:underline"
+                >
+                  Back to Login
+                </button>
+              </div>
+            </form>
+          ) : (
+            /* ========================================================= */
+            /* VIEW B3: FORGOT PASSWORD - STEP 3 (SUCCESS) */
+            /* ========================================================= */
+            <div className="text-center space-y-4 py-2">
+              <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-inner">
+                <CheckCircle2 className="w-10 h-10" />
+              </div>
+              <div>
+                <h4 className="text-lg font-black text-slate-900">Password Updated Successfully!</h4>
+                <p className="text-xs text-slate-500 mt-1">
+                  Your student portal password has been reset. You can now log in using your updated password.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={switchToLogin}
+                className="w-full py-3.5 bg-brand-navy hover:bg-[#081533] text-brand-yellow rounded-xl font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2"
+              >
+                <span>Proceed to Student Login</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
           )}
 
         </div>

@@ -1015,15 +1015,20 @@ export default function RankXModal({
                 
                 {/* Admit Card Top Header */}
                 <div className="flex items-center justify-between border-b-2 border-brand-navy pb-4 mb-5">
-                  <div>
+                  <div className="flex items-center gap-3">
                     <img
-                      src="/assets/web/logo-header.png"
+                      src="/assets/web/logo.png"
                       alt="Rankers Path"
-                      className="h-9 w-auto object-contain"
+                      className="h-10 w-auto object-contain"
                     />
-                    <p className="text-xs font-bold text-slate-600 mt-1 uppercase tracking-wider">
-                      Official Candidate Admit Card &bull; RANKEX 2027
-                    </p>
+                    <div>
+                      <h4 className="text-base font-black text-brand-navy tracking-wider leading-none">
+                        RANKERS PATH
+                      </h4>
+                      <p className="text-[11px] font-bold text-slate-600 mt-1 uppercase tracking-wider">
+                        Official Candidate Admit Card &bull; RANKEX 2027
+                      </p>
+                    </div>
                   </div>
                   <div className="text-right">
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Roll Number</span>

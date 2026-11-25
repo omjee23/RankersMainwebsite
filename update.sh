@@ -9,7 +9,8 @@ echo "=================================================="
 echo "🚀 1. Pulling latest code from GitHub..."
 echo "=================================================="
 cd /var/www/rankerproject
-git pull origin main
+git fetch origin main
+git reset --hard origin/main
 
 echo "=================================================="
 echo "⚙️ 2. Updating Backend & Reloading PM2..."

@@ -127,6 +127,34 @@ export const api = {
     }
   },
 
+  // Student Forgot Password - Request 5-Digit OTP
+  async requestStudentPasswordResetOtp(email) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/student-forgot-password/request-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error requesting OTP' };
+    }
+  },
+
+  // Student Forgot Password - Reset Password with 5-Digit OTP
+  async resetStudentPassword({ email, otp, newPassword, confirmPassword }) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/student-forgot-password/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, otp, newPassword, confirmPassword })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error resetting password' };
+    }
+  },
+
   // CMS
   async getCMSContent() {
     try {

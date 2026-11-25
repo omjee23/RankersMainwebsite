@@ -320,14 +320,21 @@ export default function AdmissionFormView({ onBack, onOpenEnquiry }) {
 
             {/* Center: Official Logo */}
             <div className="md:col-span-5 flex flex-col items-center justify-center text-center">
-              <img
-                src="/assets/web/logo-header.svg"
-                alt="RankersPath - Safalta Ka Sankalp"
-                className="h-16 sm:h-20 w-auto object-contain mb-1"
-              />
-              <p className="text-[11px] font-bold text-brand-navy uppercase tracking-widest">
-                Safalta Ka Sankalp • Indore (M.P.)
-              </p>
+              <div className="flex items-center justify-center gap-3 mb-1">
+                <img
+                  src="/assets/web/logo.png"
+                  alt="RankersPath"
+                  className="h-16 w-auto object-contain"
+                />
+                <div className="text-left">
+                  <h2 className="text-2xl font-black text-brand-navy tracking-wider leading-none">
+                    RANKERS <span className="text-[#009FE3]">PATH</span>
+                  </h2>
+                  <p className="text-[11px] font-bold text-brand-navy uppercase tracking-widest mt-1">
+                    Safalta Ka Sankalp • Indore
+                  </p>
+                </div>
+              </div>
             </div>
 
             {/* Right: Passport Photo Box */}

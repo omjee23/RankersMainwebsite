@@ -6,7 +6,10 @@ const { sendOtp, verifyOtp } = require('../services/smsService');
 const {
   sendAdminPasswordOtp,
   verifyAdminEmailOtp,
-  clearAdminEmailOtp
+  clearAdminEmailOtp,
+  sendStudentPasswordOtp,
+  verifyStudentEmailOtp,
+  clearStudentEmailOtp
 } = require('../services/emailService');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 const { JWT_SECRET } = require('../middlewares/authMiddleware');
@@ -673,6 +676,107 @@ async function resetAdminPassword(req, res, next) {
   }
 }
 
+/**
+ * Request 5-digit OTP for Student Password Reset
+ * Endpoint: POST /api/auth/student-forgot-password/request-otp
+ */
+async function requestStudentPasswordResetOtp(req, res, next) {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return errorResponse(res, 'Student registered email address is required', 400);
+    }
+
+    const cleanEmail = String(email).trim().toLowerCase();
+
+    // Look for user by email, or mobile, or studentId
+    let student = collections.users.findOne({ email: cleanEmail }) ||
+                  collections.users.findOne({ mobile: cleanEmail }) ||
+                  collections.users.find().find(u => u.studentId && u.studentId.toLowerCase() === cleanEmail);
+
+    if (!student) {
+      return errorResponse(res, 'No student account found with this email. Please check your email or contact Admin.', 404);
+    }
+
+    const targetEmail = student.email || cleanEmail;
+    if (!targetEmail.includes('@')) {
+      return errorResponse(res, 'No valid email associated with this student account. Please contact coaching admin.', 400);
+    }
+
+    const result = await sendStudentPasswordOtp(targetEmail, student.fullName || 'Student');
+    return successResponse(res, result.message, {
+      email: targetEmail,
+      devOtp: result.devOtp
+    });
+  } catch (err) {
+    return errorResponse(res, err.message, 400);
+  }
+}
+
+/**
+ * Verify 5-digit OTP & Reset Student Password
+ * Endpoint: POST /api/auth/student-forgot-password/reset-password
+ */
+async function resetStudentPassword(req, res, next) {
+  try {
+    const { email, otp, newPassword, confirmPassword } = req.body;
+
+    if (!email || !otp || !newPassword || !confirmPassword) {
+      return errorResponse(res, 'All fields (email, 5-digit OTP, new password, confirm password) are required', 400);
+    }
+
+    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanOtp = String(otp).trim();
+
+    if (cleanOtp.length !== 5) {
+      return errorResponse(res, 'Please enter a valid 5-digit OTP', 400);
+    }
+
+    if (newPassword !== confirmPassword) {
+      return errorResponse(res, 'New password and confirm password do not match', 400);
+    }
+
+    if (newPassword.length < 6) {
+      return errorResponse(res, 'Password must be at least 6 characters long', 400);
+    }
+
+    // Verify 5-digit OTP
+    const verification = verifyStudentEmailOtp(cleanEmail, cleanOtp);
+    if (!verification.verified) {
+      return errorResponse(res, verification.message, 400);
+    }
+
+    // Find student
+    let student = collections.users.findOne({ email: cleanEmail }) ||
+                  collections.users.findOne({ mobile: cleanEmail }) ||
+                  collections.users.find().find(u => u.studentId && u.studentId.toLowerCase() === cleanEmail);
+
+    if (!student) {
+      return errorResponse(res, 'Student account not found', 404);
+    }
+
+    // Hash new password
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    // Update user record in database
+    collections.users.findByIdAndUpdate(student.id, {
+      password: hashedPassword,
+      updatedAt: new Date().toISOString()
+    });
+
+    // Invalidate OTP so it cannot be reused
+    clearStudentEmailOtp(cleanEmail);
+
+    console.log(`🎓 Student password successfully updated for: ${cleanEmail}`);
+
+    return successResponse(res, 'Password updated successfully! Please log in with your updated password.', {
+      email: cleanEmail
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   requestOtp,
   verifyOtpAndLogin,
@@ -682,5 +786,7 @@ module.exports = {
   studentEmailSignup,
   studentEmailLogin,
   requestAdminPasswordResetOtp,
-  resetAdminPassword
+  resetAdminPassword,
+  requestStudentPasswordResetOtp,
+  resetStudentPassword
 };

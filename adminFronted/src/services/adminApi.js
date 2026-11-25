@@ -121,6 +121,34 @@ export const adminApi = {
     }
   },
 
+  // Create Student
+  async createStudent(payload) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/students`, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error creating student' };
+    }
+  },
+
+  // Reset Student Password
+  async resetStudentPassword(studentId, payload = {}) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/students/${studentId}/reset-password`, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error resetting student password' };
+    }
+  },
+
   // CBT Exam Submissions & Results
   async getSubmissions(params = {}) {
     try {
