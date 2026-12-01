@@ -1,6 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const { collections } = require('../config/db');
+const { authMiddleware } = require('../middlewares/authMiddleware');
+const { roleMiddleware } = require('../middlewares/roleMiddleware');
+
+const adminOnly = [authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher'])];
 
 // GET /api/study-materials - List with filters & search
 router.get('/', (req, res) => {
@@ -70,7 +74,7 @@ router.get('/:id', (req, res) => {
 });
 
 // POST /api/study-materials - Create new study material (Admin)
-router.post('/', (req, res) => {
+router.post('/', ...adminOnly, (req, res) => {
   try {
     const {
       title,
@@ -116,7 +120,7 @@ router.post('/', (req, res) => {
 });
 
 // PUT /api/study-materials/:id - Update material (Admin)
-router.put('/:id', (req, res) => {
+router.put('/:id', ...adminOnly, (req, res) => {
   try {
     const updated = collections.studyMaterials.findByIdAndUpdate(req.params.id, req.body);
     if (!updated) {
@@ -133,7 +137,7 @@ router.put('/:id', (req, res) => {
 });
 
 // DELETE /api/study-materials/:id - Delete material (Admin)
-router.delete('/:id', (req, res) => {
+router.delete('/:id', ...adminOnly, (req, res) => {
   try {
     const success = collections.studyMaterials.deleteById(req.params.id);
     if (!success) {

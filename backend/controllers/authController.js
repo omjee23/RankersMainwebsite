@@ -241,12 +241,6 @@ async function studentIdLogin(req, res, next) {
       }
     }
 
-    // Default password fallback for newly approved students if password matches default pattern
-    const idNum = cleanId.replace(/\D/g, '');
-    if (!isMatch && (password === 'Student@123' || password === `Rankers#${idNum}` || password === 'Rankers@123')) {
-      isMatch = true;
-    }
-
     if (!isMatch) {
       return errorResponse(res, 'Incorrect password. Please verify and try again.', 401);
     }
@@ -461,11 +455,6 @@ async function studentEmailLogin(req, res, next) {
       } else {
         isMatch = (user.password === password);
       }
-    }
-
-    // Dev fallback if password is set to default
-    if (!isMatch && (password === 'Password@123' || password === 'Student@123')) {
-      isMatch = true;
     }
 
     if (!isMatch) {

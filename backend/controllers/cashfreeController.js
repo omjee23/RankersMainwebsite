@@ -19,7 +19,10 @@ async function createOrder(req, res, next) {
       purpose = 'COURSE_ADMISSION_FEE',
       customerDetails = {},
       orderNote,
-      studentId
+      studentId,
+      studentName,
+      mobile,
+      email
     } = req.body;
 
     if (!amount || Number(amount) < 1) {
@@ -27,9 +30,9 @@ async function createOrder(req, res, next) {
     }
 
     const effectiveStudentId = req.user ? req.user.id : (studentId || null);
-    const effectiveName = customerDetails.name || (req.user ? req.user.fullName : 'Student Aspirant');
-    const effectivePhone = customerDetails.phone || customerDetails.mobile || (req.user ? req.user.mobile : '9876543210');
-    const effectiveEmail = customerDetails.email || (req.user ? req.user.email : 'admissions@rankerspath.in');
+    const effectiveName = customerDetails.name || studentName || (req.user ? req.user.fullName : 'Student Aspirant');
+    const effectivePhone = customerDetails.phone || customerDetails.mobile || mobile || (req.user ? req.user.mobile : '9876543210');
+    const effectiveEmail = customerDetails.email || email || (req.user ? req.user.email : 'admissions@rankerspath.in');
 
     const result = await createCashfreeOrder({
       amount,

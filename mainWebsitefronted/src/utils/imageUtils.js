@@ -1,3 +1,5 @@
+import { API_BASE_URL } from '../services/api';
+
 /**
  * Format photo URL to work correctly across both dev and production
  */
@@ -7,7 +9,8 @@ export const resolvePhotoUrl = (photo) => {
     return photo;
   }
   if (photo.startsWith('/uploads/')) {
-    return `http://localhost:5001${photo}`;
+    const backendOrigin = API_BASE_URL.startsWith('http') ? API_BASE_URL.replace(/\/api\/?$/, '') : '';
+    return `${backendOrigin}${photo}`;
   }
   return photo;
 };

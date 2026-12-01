@@ -27,7 +27,7 @@ import RsatDashboardView from './components/RsatDashboardView';
 import RankXDashboardView from './components/RankXDashboardView';
 import TestimonialsSection from './components/TestimonialsSection';
 import SEOHead from './components/SEOHead';
-import { MessageCircle, Award, Zap } from 'lucide-react';
+import { MessageCircle, Award, Zap, Megaphone, X } from 'lucide-react';
 
 export const ROUTE_PATH_MAP = {
   '/': 'home',
@@ -113,6 +113,18 @@ export default function App() {
   const [cashfreePurpose, setCashfreePurpose] = useState('RSAT_EXAM_FEE');
   const [isDigitalBoardStudioOpen, setIsDigitalBoardStudioOpen] = useState(false);
   const [boardInitialPin, setBoardInitialPin] = useState(null);
+  const [cmsContent, setCmsContent] = useState(null);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+
+  useEffect(() => {
+    import('./services/api').then(({ api }) => {
+      api.getCMSContent().then(res => {
+        if (res && res.success && res.data) {
+          setCmsContent(res.data);
+        }
+      }).catch(() => {});
+    });
+  }, []);
 
   const handleOpenCashfreePortal = (purpose = 'RSAT_EXAM_FEE') => {
     setCashfreePurpose(purpose);
@@ -310,10 +322,46 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleNavigateSection = (sectionId, e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const scrollTarget = () => {
+      const el = document.getElementById(sectionId) ||
+        (sectionId === 'courses-fee' ? document.getElementById('courses') : null);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+
+    if (activeTab !== 'home') {
+      setActiveTab('home');
+      setTimeout(scrollTarget, 200);
+    } else {
+      scrollTarget();
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       {/* Reactive Dynamic On-Page SEO Engine */}
       <SEOHead activeTab={activeTab} />
+
+      {/* Dynamic CMS Top Announcement Bar */}
+      {!bannerDismissed && cmsContent?.bannerNotice && (
+        <div className="bg-brand-navy text-white text-[11px] sm:text-xs font-bold px-3 sm:px-4 py-2 border-b border-brand-yellow/30 flex items-center justify-center gap-2 sm:gap-3 relative z-50 print:hidden">
+          <Megaphone className="w-3.5 h-3.5 text-brand-yellow flex-shrink-0" aria-hidden="true" />
+          <span className="text-center line-clamp-2 sm:line-clamp-1">{cmsContent.bannerNotice}</span>
+          <button
+            type="button"
+            onClick={() => setBannerDismissed(true)}
+            aria-label="Dismiss announcement"
+            className="text-slate-300 hover:text-white p-1 transition flex-shrink-0 min-w-[28px] min-h-[28px] flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Top Navbar */}
       <Navbar
@@ -344,6 +392,7 @@ export default function App() {
         {activeTab === 'home' && (
           <>
             <Hero
+              cmsContent={cmsContent}
               onOpenRankX={handleOpenRankX}
               onOpenRSAT={() => handleOpenRSAT()}
               onOpenAdmission={handleOpenAdmission}
@@ -372,7 +421,7 @@ export default function App() {
                 if (el) el.scrollIntoView({ behavior: 'smooth' });
               }}
             />
-            <ContactAndEnquiry />
+            <ContactAndEnquiry cmsContent={cmsContent} />
           </>
         )}
 
@@ -561,6 +610,7 @@ export default function App() {
 
       {/* Footer */}
       <Footer
+        cmsContent={cmsContent}
         onOpenRankX={() => setIsRankXOpen(true)}
         onOpenRSAT={() => handleOpenRSAT()}
         onOpenRefundPolicy={handleOpenRefundPolicy}
@@ -569,6 +619,8 @@ export default function App() {
         onOpenCashfreePortal={handleOpenCashfreePortal}
         onOpenAbout={handleOpenAbout}
         onOpenTeam={handleOpenTeam}
+        onOpenLogin={() => setIsLoginOpen(true)}
+        onNavigateSection={handleNavigateSection}
       />
 
       {/* Dual Alternating Promo Popups: RSAT & RANKEX with 10-Second Auto-Dismiss (Home only) */}
@@ -666,18 +718,20 @@ export default function App() {
       />
 
       {/* Sticky Bottom Actions on Mobile */}
-      <div className="fixed bottom-4 right-4 z-40 flex flex-col gap-3">
-        {/* Floating WhatsApp */}
-        <a
-          href="https://wa.me/919131435511?text=Hi%2C%20I%20want%20to%20enquire%20about%20Rankers%20Path."
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-14 h-14 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-2xl hover:scale-110 transition duration-300 border-2 border-white"
-          aria-label="WhatsApp Us"
-        >
-          <MessageCircle className="w-7 h-7" />
-        </a>
-      </div>
+      {activeTab !== 'admission' && (
+        <div className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 sm:right-4 z-40 flex flex-col gap-3 print:hidden">
+          {/* Floating WhatsApp */}
+          <a
+            href={`https://wa.me/${String(cmsContent?.whatsappNumber || '919131435511').replace(/\D/g, '')}?text=${encodeURIComponent('Hi, I want to enquire about RankersPath.')}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-2xl hover:scale-110 transition duration-300 border-2 border-white"
+            aria-label="WhatsApp Us"
+          >
+            <MessageCircle className="w-6 h-6 sm:w-7 sm:h-7" aria-hidden="true" />
+          </a>
+        </div>
+      )}
     </div>
   );
 }

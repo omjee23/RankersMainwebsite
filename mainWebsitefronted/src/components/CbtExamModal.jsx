@@ -36,7 +36,9 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
   const [detailedSolutions, setDetailedSolutions] = useState([]);
   const [showSolutions, setShowSolutions] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [examError, setExamError] = useState('');
   const [sectionCapWarning, setSectionCapWarning] = useState(null);
+  const [showMobilePalette, setShowMobilePalette] = useState(false);
 
   // Available tests for selector in INTRO state
   const [availableTests, setAvailableTests] = useState([]);
@@ -85,7 +87,7 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
   // Current selected test metadata
   const currentTestMeta = useMemo(() => {
     return availableTests.find(t => t.id === selectedTestId) || availableTests[0] || {
-      title: 'Rankers Path All-India CBT Mock Test',
+      title: 'RankersPath All-India CBT Mock Test',
       examType: 'NEET',
       durationMinutes: 200,
       totalMarks: 720,
@@ -95,6 +97,7 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
 
   // Start Exam Session
   const handleStartExam = async () => {
+    setExamError('');
     setLoading(true);
     const res = await api.startExam({ testId: selectedTestId });
     setLoading(false);
@@ -115,6 +118,8 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
       }
 
       setExamState('IN_EXAM');
+    } else {
+      setExamError(res.message || 'Please log in first to start this CBT examination.');
     }
   };
 
@@ -126,7 +131,7 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
       setTimeLeft(prev => {
         if (prev <= 1) {
           clearInterval(timer);
-          handleSubmitExam();
+          handleSubmitExam(true);
           return 0;
         }
         return prev - 1;
@@ -134,7 +139,7 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [examState]);
+  }, [examState, submissionId]);
 
   // Anti-cheat tab switch detector
   useEffect(() => {
@@ -149,7 +154,7 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
             api.reportViolation(submissionId);
           }
           if (nextV >= 3) {
-            handleSubmitExam();
+            handleSubmitExam(true);
           }
           return nextV;
         });
@@ -378,10 +383,12 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
     });
   };
 
-  const handleSubmitExam = async () => {
+  const handleSubmitExam = async (isAuto = false) => {
     if (examState !== 'IN_EXAM') return;
-    const confirmSub = window.confirm('Are you sure you want to finalize and submit your test paper? Your score will be computed instantly.');
-    if (!confirmSub) return;
+    if (!isAuto) {
+      const confirmSub = window.confirm('Are you sure you want to finalize and submit your test paper? Your score will be computed instantly.');
+      if (!confirmSub) return;
+    }
 
     setLoading(true);
     const res = await api.submitExam({ submissionId });
@@ -442,7 +449,7 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0B132B]/95 backdrop-blur-md flex flex-col p-2 sm:p-4 text-slate-800 animate-in fade-in select-none">
+    <div className="fixed inset-0 z-50 bg-[#0B132B]/95 backdrop-blur-md flex flex-col p-1.5 sm:p-4 text-slate-800 animate-in fade-in select-none">
       
       {/* 1. TOP NTA / TCS iON CBT HEADER */}
       <header className="bg-brand-navy text-white px-4 sm:px-6 py-2.5 rounded-2xl flex items-center justify-between shadow-xl border border-brand-yellow/30 flex-shrink-0">
@@ -455,7 +462,7 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
             </div>
             <div>
               <h3 className="font-extrabold text-sm sm:text-base text-white tracking-wide leading-tight">
-                {testInfo?.title || currentTestMeta?.title || 'Rankers Path Examination Portal'}
+                {testInfo?.title || currentTestMeta?.title || 'RankersPath Examination Portal'}
               </h3>
               <div className="flex items-center gap-2 mt-0.5">
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-brand-yellow text-brand-navy">
@@ -484,7 +491,7 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
             </div>
 
             <button
-              onClick={handleSubmitExam}
+              onClick={() => handleSubmitExam(false)}
               disabled={loading}
               className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-black uppercase tracking-wider transition shadow-md flex items-center gap-1.5"
             >
@@ -534,7 +541,7 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
                 Choose Your Examination Pattern &amp; Batch Test
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 max-w-2xl mx-auto">
-                Rankers Path offers authentic NTA and TCS iON pattern simulation for JEE Main, NEET UG, Foundation (Classes 9th &amp; 10th PNCF), and JEE Advanced. Select your test to begin:
+                RankersPath offers authentic NTA and TCS iON pattern simulation for JEE Main, NEET UG, Foundation (Classes 9th &amp; 10th PNCF), and JEE Advanced. Select your test to begin:
               </p>
             </div>
 
@@ -635,7 +642,12 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
               </div>
             </div>
 
-            <div className="text-center pt-2">
+            <div className="text-center pt-2 space-y-3">
+              {examError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 max-w-md mx-auto">
+                  {examError}
+                </div>
+              )}
               <button
                 onClick={handleStartExam}
                 disabled={loading}
@@ -688,7 +700,7 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
                   })}
                 </div>
 
-                {/* Section Indicator & Cap Badge */}
+                {/* Section Indicator, Cap Badge & Mobile Palette Toggle */}
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-extrabold text-slate-800 px-2.5 py-1 rounded-md bg-white border border-slate-200 shadow-sm">
                     {currentQ.section || 'Section A'}
@@ -702,6 +714,13 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
                       Attempted: <strong>{sectionAttemptStats.attempted} / {sectionAttemptStats.maxAllowed}</strong> (Max)
                     </span>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setShowMobilePalette((v) => !v)}
+                    className="lg:hidden px-2.5 py-1 rounded-md bg-brand-navy text-brand-yellow text-[11px] font-black uppercase tracking-wide shadow-xs"
+                  >
+                    {showMobilePalette ? 'Hide Grid' : `Q-Grid (${answeredCount}/${questions.length})`}
+                  </button>
                 </div>
               </div>
 
@@ -930,7 +949,7 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
             </div>
 
             {/* Right 30%: Question Palette & Legend */}
-            <div className="w-full lg:w-80 bg-slate-50 flex flex-col overflow-hidden max-h-56 sm:max-h-72 lg:max-h-none flex-shrink-0 lg:flex-shrink border-t lg:border-t-0">
+            <div className={`${showMobilePalette ? 'flex' : 'hidden'} lg:flex w-full lg:w-80 bg-slate-50 flex-col overflow-hidden max-h-60 sm:max-h-72 lg:max-h-none flex-shrink-0 lg:flex-shrink border-t lg:border-t-0`}>
               
               {/* Palette Legend */}
               <div className="p-3 bg-white border-b border-slate-200 grid grid-cols-2 gap-2 text-[11px] font-bold text-slate-600 flex-shrink-0">
@@ -980,7 +999,10 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
                     return (
                       <button
                         key={q.id}
-                        onClick={() => setCurrentIdx(qIndex)}
+                        onClick={() => {
+                          setCurrentIdx(qIndex);
+                          setShowMobilePalette(false);
+                        }}
                         className={`h-9 rounded-lg font-black text-xs flex items-center justify-center transition ${bgClass} ${
                           isCurrent ? 'ring-2 ring-brand-navy ring-offset-2 scale-105' : 'hover:opacity-80'
                         }`}
@@ -1023,7 +1045,7 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
                   Examination Result Analysis
                 </h3>
                 <p className="text-xs text-slate-300">
-                  {testInfo?.title || 'Rankers Path Mock Examination'} &bull; Evaluated as per NTA/TCS iON guidelines
+                  {testInfo?.title || 'RankersPath Mock Examination'} &bull; Evaluated as per NTA/TCS iON guidelines
                 </p>
               </div>
 

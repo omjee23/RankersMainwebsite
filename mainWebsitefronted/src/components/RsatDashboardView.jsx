@@ -257,8 +257,12 @@ export default function RsatDashboardView({
 
   const handleDownloadMaterial = (mat) => {
     api.trackMaterialDownload(mat.id);
+    if (mat.fileUrl && (mat.fileUrl.startsWith('http://') || mat.fileUrl.startsWith('https://'))) {
+      window.open(mat.fileUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     const dummyText = `=====================================================
-RANKERS PATH INDORE - RSAT 2026-27 SCHOLARSHIP PORTAL
+RANKERSPATH INDORE - RSAT 2026-27 SCHOLARSHIP PORTAL
 Material: ${mat.title}
 Subject: ${mat.subject} | Category: ${mat.category}
 =====================================================
@@ -269,7 +273,7 @@ Instructions:
 3. Students securing 90%+ receive a 100% Tuition Fee waiver on 1-Year & 2-Year classroom batches.
 
 Good Luck with your preparation!
-Rankers Path Academic Directorate, Indore.`;
+RankersPath Academic Directorate, Indore.`;
 
     const blob = new Blob([dummyText], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -825,7 +829,7 @@ Rankers Path Academic Directorate, Indore.`;
                 RSAT 2026-27 Merit Scholarship Matrix
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
-                Scholarships are applicable directly against classroom coaching tuition fees at Rankers Path Indore Campus (Vijay Nagar).
+                Scholarships are applicable directly against classroom coaching tuition fees at RankersPath Indore Campus (Vijay Nagar).
               </p>
             </div>
 

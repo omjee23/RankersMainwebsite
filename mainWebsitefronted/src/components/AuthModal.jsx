@@ -162,11 +162,11 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-      <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-in fade-in">
+      <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Header */}
-        <div className="bg-gradient-to-r from-brand-navy to-[#0B1B3D] p-6 text-white text-center relative">
+        <div className="bg-gradient-to-r from-brand-navy to-[#0B1B3D] p-5 sm:p-6 text-white text-center relative flex-shrink-0">
           <button
             onClick={onClose}
             type="button"
@@ -193,7 +193,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
         </div>
 
         {/* Body */}
-        <div className="p-6 sm:p-8 space-y-4">
+        <div className="p-5 sm:p-7 space-y-4 overflow-y-auto flex-1">
           
           {error && (
             <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 flex items-start gap-2 animate-in fade-in">
@@ -216,12 +216,14 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Registered Email Address (लॉगिन ईमेल) *
+                  Registered Email Address *
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
                   <input
                     type="email"
+                    inputMode="email"
+                    autoComplete="email"
                     required
                     autoFocus
                     placeholder="student@example.com"
@@ -235,14 +237,14 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-bold text-slate-700 uppercase">
-                    Password (पासवर्ड) *
+                    Password *
                   </label>
                   <button
                     type="button"
                     onClick={switchToForgot}
                     className="text-xs font-bold text-amber-600 hover:text-amber-800 hover:underline"
                   >
-                    Forgot Password? (पासवर्ड भूल गए?)
+                    Forgot Password?
                   </button>
                 </div>
                 <div className="relative">
@@ -356,6 +358,8 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
                 </label>
                 <input
                   type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   maxLength={5}
                   required
                   autoFocus

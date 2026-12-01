@@ -497,7 +497,7 @@ export default function FoundationCourseView({
                   Foundation (PNCF) Refund &amp; Withdrawal Policy
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-                  Rankerspath Educational Pvt. Ltd. operates with total transparency. Course refund applications are processed smoothly according to the batch commencement date.
+                  RankersPath Educational Pvt. Ltd. operates with total transparency. Course refund applications are processed smoothly according to the batch commencement date.
                 </p>
               </div>
 

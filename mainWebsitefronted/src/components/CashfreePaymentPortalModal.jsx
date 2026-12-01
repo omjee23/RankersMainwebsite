@@ -275,7 +275,7 @@ export default function CashfreePaymentPortalModal({ isOpen, onClose, initialPur
                 </span>
               </div>
               <p className="text-xs text-slate-300">
-                Rankers Path Institute &bull; Vijay Nagar, Indore &bull; 256-Bit SSL Encrypted
+                RankersPath Institute &bull; Vijay Nagar, Indore &bull; 256-Bit SSL Encrypted
               </p>
             </div>
           </div>
@@ -312,7 +312,7 @@ export default function CashfreePaymentPortalModal({ isOpen, onClose, initialPur
                 <div className="flex items-start justify-between border-b border-slate-200 pb-4">
                   <div>
                     <h2 className="text-lg font-black text-brand-navy uppercase tracking-wider">
-                      RANKERS PATH
+                      RANKERSPATH
                     </h2>
                     <p className="text-xs font-semibold text-slate-600">
                       Premier Institute for JEE (Main &amp; Adv), NEET-UG &amp; Foundation PNCF
@@ -321,7 +321,7 @@ export default function CashfreePaymentPortalModal({ isOpen, onClose, initialPur
                       Scheme No. 54, PU-4, Behind C21 Mall, Vijay Nagar, Indore (M.P.) - 452010
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      Helpline: +91 91114 55554 &bull; Email: admissions@rankerspath.in
+                      Helpline: +91 9131435511 &bull; Email: admissions@rankerspath.in
                     </p>
                   </div>
                   <div className="text-right">
@@ -395,7 +395,7 @@ export default function CashfreePaymentPortalModal({ isOpen, onClose, initialPur
                     <span>Digitally signed &amp; computer generated. No physical signature required.</span>
                   </div>
                   <div className="text-right font-bold text-slate-700">
-                    Rankers Path Accounts Dept.
+                    RankersPath Accounts Dept.
                   </div>
                 </div>
               </div>
@@ -689,7 +689,7 @@ export default function CashfreePaymentPortalModal({ isOpen, onClose, initialPur
 
         {/* Modal Footer */}
         <div className="bg-slate-50 border-t border-slate-200 px-6 py-3 flex items-center justify-between text-[11px] text-slate-500 flex-shrink-0">
-          <span>Rankers Path Institute &bull; Powered by Cashfree Payments India</span>
+          <span>RankersPath Institute &bull; Powered by Cashfree Payments India</span>
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-700">Official Merchant ID:</span>
             <span className="font-mono text-slate-600">RPX-CASHFREE-INDORE</span>

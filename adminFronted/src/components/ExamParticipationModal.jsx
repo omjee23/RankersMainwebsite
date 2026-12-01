@@ -86,7 +86,7 @@ export default function ExamParticipationModal({
     const top = (data?.attemptedStudents || [])[0];
 
     const message =
-`*RANKERS PATH INDORE - DIRECTOR MERIT & ATTENDANCE SHEET*
+`*RANKERSPATH INDORE - DIRECTOR MERIT & ATTENDANCE SHEET*
 Respected Director Sir,
 Here is the official exam participation and performance ledger for:
 
@@ -103,7 +103,7 @@ Here is the official exam participation and performance ledger for:
 ${adminApi.getDirectorExamSheetUrl(test.id)}
 
 --
-Academic Head, Rankers Path Indore`;
+Academic Head, RankersPath Indore`;
 
     const cleanPhone = String(directorMobile).replace(/[^0-9]/g, '');
     const finalPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;

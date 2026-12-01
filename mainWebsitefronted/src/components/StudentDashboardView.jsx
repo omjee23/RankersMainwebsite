@@ -128,13 +128,14 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
     if (res.data) setBatchTests(res.data);
   };
 
-  const fetchStudyMaterials = async () => {
+  const fetchStudyMaterials = async (searchOverride) => {
     setLoadingMaterials(true);
+    const activeSearch = searchOverride !== undefined ? searchOverride : materialSearch;
     const res = await api.getStudyMaterials({
       category: materialCategory,
       subject: materialSubject,
       stream: studentStream,
-      search: materialSearch
+      search: activeSearch
     });
     setLoadingMaterials(false);
     if (res.data) setMaterials(res.data);
@@ -291,7 +292,7 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
               Classroom Academic Calendar &amp; Live Portal (Enrolled Students Only)
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Full classroom calendars, Google Classroom ("जीसी") live lecture links, daily chapter tracking, and study materials are exclusively available to confirmed enrolled students of Rankers Path Indore.
+              Full classroom calendars, Google Classroom live lecture links, daily chapter tracking, and study materials are exclusively available to confirmed enrolled students of RankersPath Indore.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -306,8 +307,8 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
             )}
             <button
               onClick={() => {
-                localStorage.removeItem('rp_token');
-                localStorage.removeItem('rp_user');
+                localStorage.removeItem('rp_student_token');
+                localStorage.removeItem('rp_student_user');
                 window.location.reload();
               }}
               className="px-5 py-2.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 rounded-xl font-bold text-xs uppercase tracking-wider transition"
@@ -674,7 +675,29 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
                   </div>
                   <p className="text-[11px] text-slate-400">Transaction ID: RP-2026-REG-01</p>
                   <button
-                    onClick={() => alert('Official Tax Invoice & Receipt PDF generated!')}
+                    onClick={() => {
+                      const invoiceText = [
+                        'RANKERSPATH EDUCATIONAL INSTITUTE - OFFICIAL FEE RECEIPT',
+                        'HQ City Walk, Block A, 129, Scheme No. 54, Vijay Nagar, Indore - 452010',
+                        '------------------------------------------------------------',
+                        `Student Name: ${user?.fullName || 'Student'}`,
+                        `Student ID / Mobile: ${user?.studentId || user?.mobile || 'N/A'}`,
+                        `Target Stream: ${studentStream} (${user?.targetClass || 'Class 11'})`,
+                        `Particulars: ${rankXData ? 'RANKEX Registration' : 'Student Portal Enrolment'}`,
+                        `Reference / Roll No: ${rankXData?.rollNumber || 'RP-2026-REG-01'}`,
+                        `Amount Paid: INR ${rankXData?.feePaid ?? 0}`,
+                        `Generated At: ${new Date().toLocaleString('en-IN')}`
+                      ].join('\n');
+                      const blob = new Blob([invoiceText], { type: 'text/plain;charset=utf-8' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `RankersPath_Receipt_${user?.studentId || user?.mobile || 'Student'}.txt`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                      URL.revokeObjectURL(url);
+                    }}
                     className="w-full mt-2 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5"
                   >
                     <Download className="w-3.5 h-3.5" /> Download Tax Invoice
@@ -727,8 +750,9 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
                 placeholder="Search notes, chapters, forms..."
                 value={materialSearch}
                 onChange={(e) => {
-                  setMaterialSearch(e.target.value);
-                  fetchStudyMaterials();
+                  const val = e.target.value;
+                  setMaterialSearch(val);
+                  fetchStudyMaterials(val);
                 }}
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-yellow focus:outline-none"
               />
@@ -847,7 +871,7 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
                     )}
 
                     <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                      {m.description || 'Verified Rankers Path academic resource.'}
+                      {m.description || 'Verified RankersPath academic resource.'}
                     </p>
                   </div>
 

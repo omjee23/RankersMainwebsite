@@ -111,10 +111,15 @@ async function startExam(req, res, next) {
       };
     }
 
-    // 2. Fetch questions belonging to this test or matching examType
+    // 2. Fetch questions belonging to this test or matching examType (+ subject if single-subject)
     let testQuestions = collections.questions.find({ testId: testDef.id });
     if (testQuestions.length === 0) {
-      testQuestions = collections.questions.find({ examType: testDef.examType });
+      let byType = collections.questions.find({ examType: testDef.examType });
+      if (testDef.subject && testDef.subject !== 'FULL_MOCK' && testDef.subject !== 'ALL') {
+        const subMatch = byType.filter(q => q.subject && q.subject.toLowerCase() === testDef.subject.toLowerCase());
+        if (subMatch.length > 0) byType = subMatch;
+      }
+      testQuestions = byType;
     }
     if (testQuestions.length === 0) {
       testQuestions = collections.questions.find();
@@ -293,7 +298,12 @@ async function submitExam(req, res, next) {
 
     let allQuestions = collections.questions.find({ testId: submission.testId });
     if (allQuestions.length === 0) {
-      allQuestions = collections.questions.find({ examType: testDef.examType });
+      let byType = collections.questions.find({ examType: testDef.examType });
+      if (testDef.subject && testDef.subject !== 'FULL_MOCK' && testDef.subject !== 'ALL') {
+        const subMatch = byType.filter(q => q.subject && q.subject.toLowerCase() === testDef.subject.toLowerCase());
+        if (subMatch.length > 0) byType = subMatch;
+      }
+      allQuestions = byType;
     }
     if (allQuestions.length === 0) {
       allQuestions = collections.questions.find();
@@ -519,6 +529,23 @@ async function submitExam(req, res, next) {
           maxMarks,
           percentage,
           scholarshipPercent,
+          submittedAt: new Date().toISOString()
+        });
+      }
+    }
+
+    const isRankX = (testDef.category === 'RANKEX' || testDef.examType === 'RANKEX' || submission.category === 'RANKEX');
+    if (isRankX) {
+      const rankXReg = collections.rankXRegistrations.findOne({ studentId: submission.studentId }) ||
+                       collections.rankXRegistrations.findOne({ mobile: submission.mobile });
+      if (rankXReg) {
+        collections.rankXRegistrations.findByIdAndUpdate(rankXReg.id, {
+          funnelStatus: scholarshipPercent >= 25 ? '4_SCHOLARSHIP_AWARDED' : '3_EXAM_COMPLETED',
+          score: totalScore,
+          maxMarks,
+          percentage,
+          scholarshipPercent,
+          resultPublished: true,
           submittedAt: new Date().toISOString()
         });
       }

@@ -16,13 +16,16 @@ import {
   Wifi,
   Sparkles,
   Phone,
-  Calendar
+  Calendar,
+  UserCheck,
+  X
 } from 'lucide-react';
 import { adminApi, API_BASE_URL } from '../services/adminApi';
 
 export default function BiometricAttendanceDesk() {
   const [todayData, setTodayData] = useState(null);
   const [logs, setLogs] = useState([]);
+  const [studentsList, setStudentsList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('ALL'); // 'ALL', 'PRESENT', 'ABSENT'
   const [batchFilter, setBatchFilter] = useState('ALL');
@@ -32,16 +35,36 @@ export default function BiometricAttendanceDesk() {
   const [testPunchType, setTestPunchType] = useState('IN');
   const [punchStatusMsg, setPunchStatusMsg] = useState('');
 
+  // Manual Attendance Modal state
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualSaving, setManualSaving] = useState(false);
+  const [manualStatusMsg, setManualStatusMsg] = useState('');
+  const [manualForm, setManualForm] = useState({
+    studentId: '',
+    studentName: '',
+    mobile: '',
+    batchTier: 'JEE',
+    status: 'PRESENT',
+    date: new Date().toISOString().split('T')[0],
+    remark: 'Manual Attendance Desk'
+  });
+
   const fetchAttendance = async () => {
     setLoading(true);
     try {
-      const todayRes = await adminApi.getTodayAttendance();
+      const [todayRes, logsRes, studentsRes] = await Promise.all([
+        adminApi.getTodayAttendance(),
+        adminApi.getAttendanceLogs(),
+        adminApi.getStudents()
+      ]);
       if (todayRes && todayRes.success) {
         setTodayData(todayRes.data);
       }
-      const logsRes = await adminApi.getAttendanceLogs();
       if (logsRes && logsRes.success) {
         setLogs(logsRes.data || []);
+      }
+      if (studentsRes && studentsRes.success) {
+        setStudentsList(studentsRes.data || []);
       }
     } catch (err) {
       console.error('Failed to load attendance:', err);
@@ -79,6 +102,48 @@ export default function BiometricAttendanceDesk() {
     }
   };
 
+  const handleSelectStudent = (studentId) => {
+    const picked = studentsList.find((s) => s.id === studentId);
+    if (picked) {
+      setManualForm((prev) => ({
+        ...prev,
+        studentId: picked.id,
+        studentName: picked.fullName || picked.name || '',
+        mobile: picked.mobile || picked.phone || '',
+        batchTier: picked.courseInterested || picked.batchTier || 'JEE'
+      }));
+    } else {
+      setManualForm((prev) => ({ ...prev, studentId }));
+    }
+  };
+
+  const handleManualMark = async (e) => {
+    e.preventDefault();
+    if (!manualForm.studentName && !manualForm.studentId) {
+      setManualStatusMsg('⚠️ Please select a student or enter a student name/ID.');
+      return;
+    }
+    setManualSaving(true);
+    setManualStatusMsg('Saving manual attendance...');
+    try {
+      const res = await adminApi.manualMarkAttendance(manualForm);
+      if (res && res.success) {
+        setManualStatusMsg(`✅ Marked ${res.data?.status || manualForm.status} for ${res.data?.studentName || manualForm.studentName}`);
+        fetchAttendance();
+        setTimeout(() => {
+          setManualStatusMsg('');
+          setManualOpen(false);
+        }, 1400);
+      } else {
+        setManualStatusMsg(`⚠️ ${res?.message || 'Failed to mark manual attendance'}`);
+      }
+    } catch (err) {
+      setManualStatusMsg(`❌ Error: ${err.message}`);
+    } finally {
+      setManualSaving(false);
+    }
+  };
+
   // Filtered logs
   const filteredLogs = logs.filter((log) => {
     if (activeTab === 'PRESENT' && log.status !== 'PRESENT') return false;
@@ -95,7 +160,9 @@ export default function BiometricAttendanceDesk() {
   });
 
   const exportCsv = () => {
-    window.open(`${API_BASE_URL}/attendance/export-csv`, '_blank');
+    const token = localStorage.getItem('rp_admin_token') || '';
+    const qs = token ? `?token=${encodeURIComponent(token)}` : '';
+    window.open(`${API_BASE_URL}/attendance/export-csv${qs}`, '_blank');
   };
 
   return (
@@ -121,8 +188,16 @@ export default function BiometricAttendanceDesk() {
 
           <div className="flex flex-wrap items-center gap-3">
             <button
+              onClick={() => setManualOpen(true)}
+              className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg transition flex items-center gap-2 transform hover:-translate-y-0.5 cursor-pointer"
+            >
+              <UserCheck className="w-4 h-4" />
+              <span>Mark Manual Attendance</span>
+            </button>
+
+            <button
               onClick={() => setTestPunchOpen(true)}
-              className="bg-brand-yellow hover:bg-amber-400 text-brand-navy font-black text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg transition flex items-center gap-2 transform hover:-translate-y-0.5"
+              className="bg-brand-yellow hover:bg-amber-400 text-brand-navy font-black text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg transition flex items-center gap-2 transform hover:-translate-y-0.5 cursor-pointer"
             >
               <Fingerprint className="w-4 h-4" />
               <span>Simulate Fingerprint Punch</span>
@@ -351,7 +426,7 @@ export default function BiometricAttendanceDesk() {
                       {log.mobile ? (
                         <a
                           href={`https://wa.me/91${log.mobile}?text=${encodeURIComponent(
-                            `Dear Parent, attendance update for your ward ${log.studentName}: Status is ${log.status} at Rankers Path Vijay Nagar Centre on ${log.date} (In-Time: ${log.inTime || 'N/A'}).`
+                            `Dear Parent, attendance update for your ward ${log.studentName}: Status is ${log.status} at RankersPath Vijay Nagar Centre on ${log.date} (In-Time: ${log.inTime || 'N/A'}).`
                           )}`}
                           target="_blank"
                           rel="noreferrer"
@@ -470,6 +545,168 @@ export default function BiometricAttendanceDesk() {
               </div>
             </form>
 
+          </div>
+        </div>
+      )}
+
+      {/* Manual Attendance Modal */}
+      {manualOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in">
+            <div className="bg-brand-navy text-white px-6 py-5 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <UserCheck className="w-5 h-5 text-emerald-400" />
+                <div>
+                  <h4 className="font-black text-base">Mark Manual Classroom Attendance</h4>
+                  <p className="text-[11px] text-slate-300">Fallback attendance entry if biometric terminal is offline</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setManualOpen(false)}
+                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleManualMark} className="p-6 space-y-4">
+              {studentsList.length > 0 && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Quick-Select Enrolled Student
+                  </label>
+                  <select
+                    value={manualForm.studentId}
+                    onChange={(e) => handleSelectStudent(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 outline-none focus:border-brand-navy"
+                  >
+                    <option value="">-- Choose student (or type manually below) --</option>
+                    {studentsList.map((stu) => (
+                      <option key={stu.id} value={stu.id}>
+                        {stu.fullName || stu.name} ({stu.mobile || stu.id}) — {stu.courseInterested || 'Batch'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Student Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={manualForm.studentName}
+                    onChange={(e) => setManualForm({ ...manualForm, studentName: e.target.value })}
+                    placeholder="e.g. Aarav Sharma"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold outline-none focus:border-brand-navy"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Student ID</label>
+                  <input
+                    type="text"
+                    value={manualForm.studentId}
+                    onChange={(e) => setManualForm({ ...manualForm, studentId: e.target.value })}
+                    placeholder="Optional enroll ID"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono outline-none focus:border-brand-navy"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mobile</label>
+                  <input
+                    type="tel"
+                    value={manualForm.mobile}
+                    onChange={(e) => setManualForm({ ...manualForm, mobile: e.target.value })}
+                    placeholder="10-digit mobile"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs outline-none focus:border-brand-navy"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Batch</label>
+                  <input
+                    type="text"
+                    value={manualForm.batchTier}
+                    onChange={(e) => setManualForm({ ...manualForm, batchTier: e.target.value })}
+                    placeholder="JEE / NEET / PNCF"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-brand-navy"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Date</label>
+                  <input
+                    type="date"
+                    value={manualForm.date}
+                    onChange={(e) => setManualForm({ ...manualForm, date: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold outline-none focus:border-brand-navy"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setManualForm({ ...manualForm, status: 'PRESENT' })}
+                  className={`py-2.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                    manualForm.status === 'PRESENT'
+                      ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-sm'
+                      : 'bg-white border-slate-200 text-slate-500'
+                  }`}
+                >
+                  ✅ Mark PRESENT
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setManualForm({ ...manualForm, status: 'ABSENT' })}
+                  className={`py-2.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                    manualForm.status === 'ABSENT'
+                      ? 'bg-red-50 border-red-500 text-red-700 shadow-sm'
+                      : 'bg-white border-slate-200 text-slate-500'
+                  }`}
+                >
+                  ❌ Mark ABSENT
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Remark</label>
+                <input
+                  type="text"
+                  value={manualForm.remark}
+                  onChange={(e) => setManualForm({ ...manualForm, remark: e.target.value })}
+                  placeholder="Reason / biometric fallback note"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs outline-none focus:border-brand-navy"
+                />
+              </div>
+
+              {manualStatusMsg && (
+                <div className="p-3 bg-slate-100 rounded-xl text-xs font-bold text-slate-800 text-center">
+                  {manualStatusMsg}
+                </div>
+              )}
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setManualOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={manualSaving}
+                  className="px-5 py-2.5 rounded-xl text-xs font-black bg-brand-navy hover:bg-brand-navyLight text-brand-yellow shadow-lg transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  <UserCheck className="w-4 h-4" />
+                  <span>{manualSaving ? 'Saving...' : 'Save Attendance'}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

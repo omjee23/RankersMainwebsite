@@ -1,6 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const { collections } = require('../config/db');
+const { authMiddleware } = require('../middlewares/authMiddleware');
+const { roleMiddleware } = require('../middlewares/roleMiddleware');
+
+const adminOnly = [authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher'])];
 
 // Helper to extract clean 11-character YouTube video ID from any valid YouTube URL
 function extractYouTubeVideoId(input) {
@@ -86,7 +90,7 @@ router.get('/:id', (req, res) => {
 });
 
 // POST /api/recorded-lectures - Create new recorded lecture (Admin)
-router.post('/', (req, res) => {
+router.post('/', ...adminOnly, (req, res) => {
   try {
     const {
       title,
@@ -143,7 +147,7 @@ router.post('/', (req, res) => {
 });
 
 // PUT /api/recorded-lectures/:id - Update recorded lecture (Admin)
-router.put('/:id', (req, res) => {
+router.put('/:id', ...adminOnly, (req, res) => {
   try {
     const updates = { ...req.body };
     if (updates.videoUrl || updates.videoId) {
@@ -168,7 +172,7 @@ router.put('/:id', (req, res) => {
 });
 
 // DELETE /api/recorded-lectures/:id - Delete recorded lecture (Admin)
-router.delete('/:id', (req, res) => {
+router.delete('/:id', ...adminOnly, (req, res) => {
   try {
     const success = collections.recordedLectures.deleteById(req.params.id);
     if (!success) {

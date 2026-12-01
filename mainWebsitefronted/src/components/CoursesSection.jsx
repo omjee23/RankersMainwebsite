@@ -494,8 +494,8 @@ export default function CoursesSection({ onOpenEnquiry, onOpenRSAT, onOpenRankX,
           INTERACTIVE COURSE & FEE BREAKDOWN MODAL (Opens on "Click Here")
           ========================================================================== */}
       {selectedCourse && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 relative my-8 animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-8 shadow-2xl border border-slate-100 relative my-4 sm:my-8 max-h-[90dvh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
             
             {/* Close Button */}
             <button

@@ -56,7 +56,7 @@ export default function WhyUsSection() {
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto mb-16">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-yellow/15 text-brand-navy font-extrabold text-xs uppercase tracking-wider mb-3">
-            <Sparkles className="w-4 h-4 text-brand-yellowDark" /> Why Choose Rankers Path
+            <Sparkles className="w-4 h-4 text-brand-yellowDark" /> Why Choose RankersPath
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
             Focus on Results, Not Rumours
@@ -87,24 +87,32 @@ export default function WhyUsSection() {
         </div>
 
         {/* Comparison Matrix Table */}
-        <div className="bg-[#0B1B3D] text-white rounded-3xl p-6 sm:p-10 shadow-2xl border border-brand-yellow/30">
-          <div className="text-center max-w-2xl mx-auto mb-8">
+        <div className="bg-[#0B1B3D] text-white rounded-3xl p-5 sm:p-10 shadow-2xl border border-brand-yellow/30">
+          <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-8">
             <span className="text-brand-yellow font-extrabold text-xs uppercase tracking-widest">Honest Academic Comparison</span>
-            <h3 className="text-2xl sm:text-3xl font-bold mt-1 text-white">
-              Rankers Path vs. Conventional Institutes
+            <h3 className="text-xl sm:text-3xl font-bold mt-1 text-white">
+              RankersPath vs. Conventional Institutes
             </h3>
             <p className="text-slate-300 text-xs sm:text-sm mt-2">
               See why serious medical and engineering aspirants choose our founder-mentored small batches.
             </p>
+            <p className="text-[11px] text-amber-300 font-semibold mt-2 sm:hidden">
+              &larr; Swipe horizontally to view full table &rarr;
+            </p>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[650px]">
+          <div
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-brand-yellow rounded-xl"
+            tabIndex={0}
+            role="region"
+            aria-label="RankersPath vs Conventional Coaching Comparison"
+          >
+            <table className="w-full text-left border-collapse min-w-[600px]">
               <thead>
                 <tr className="border-b border-white/20 text-xs sm:text-sm uppercase tracking-wider text-slate-300">
                   <th className="py-4 px-4 font-bold w-1/4">Criteria</th>
                   <th className="py-4 px-4 font-extrabold text-brand-yellow w-3/8 bg-white/5 rounded-t-xl">
-                    Rankers Path (Vijay Nagar)
+                    RankersPath (Vijay Nagar)
                   </th>
                   <th className="py-4 px-4 font-semibold text-slate-400 w-3/8">
                     Conventional Mass Coaching

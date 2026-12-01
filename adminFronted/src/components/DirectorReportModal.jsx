@@ -60,7 +60,7 @@ export default function DirectorReportModal({
               <span className="text-[10px] uppercase tracking-widest font-black text-brand-yellow print:text-black">
                 Kota Coaching System &bull; Indore Head Office
               </span>
-              <h2 className="text-2xl font-black mt-1">RANKERS PATH EDUCATIONAL INSTITUTE</h2>
+              <h2 className="text-2xl font-black mt-1">RANKERSPATH EDUCATIONAL INSTITUTE</h2>
               <p className="text-xs text-slate-300 mt-0.5 print:text-slate-600">
                 Vijay Nagar Main Campus, Indore (M.P.) &bull; Contact: +91 91314 35511 &bull; info@rankerspath.in
               </p>
@@ -183,13 +183,13 @@ export default function DirectorReportModal({
             <div>
               <p className="font-bold text-slate-700">Confidentiality Notice:</p>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                This merit list is generated directly from the Rankers Path CBT Assessment Server and is certified for official scholarship disbursement and batch tier placement.
+                This merit list is generated directly from the RankersPath CBT Assessment Server and is certified for official scholarship disbursement and batch tier placement.
               </p>
             </div>
             <div className="text-right sm:text-right flex-shrink-0 min-w-[200px]">
               <div className="h-12 border-b border-dashed border-slate-400"></div>
               <p className="font-black text-slate-900 mt-1">Director / Academic Dean</p>
-              <p className="text-[10px] text-slate-400">Rankers Path Kota Mentors, Indore</p>
+              <p className="text-[10px] text-slate-400">RankersPath Kota Mentors, Indore</p>
             </div>
           </div>
         </div>

@@ -29,6 +29,7 @@ import confetti from 'canvas-confetti';
 import { api } from '../services/api';
 import { openCashfreeCheckout } from '../utils/cashfree';
 import { DYNAMIC_CLASS_OPTIONS, ALL_CLASSES } from './RSATPaymentModal';
+import RankexLogo, { RankexBrandText } from './RankexLogo';
 
 const ONLINE_CBT_CENTRE = {
   id: 'cbt-online',
@@ -242,9 +243,13 @@ export default function RankXModal({
       const orderRes = await api.createCashfreeOrder({
         amount: rankxFeeAmount,
         currency: 'INR',
-        studentName,
-        mobile: studentMobile,
-        email: studentEmail,
+        studentId: user?.id || null,
+        orderNote: `RANKEX 2027 Fee - ${studentName}`,
+        customerDetails: {
+          name: studentName,
+          phone: studentMobile,
+          email: studentEmail
+        },
         purpose: 'RANKEX_EXAM_FEE',
         customerNotes: {
           stream: formData.stream,
@@ -254,41 +259,51 @@ export default function RankXModal({
         }
       });
 
-      const paymentSessionId = orderRes.paymentSessionId || orderRes.payment_session_id;
-      const orderId = orderRes.orderId || orderRes.order_id;
+      const orderData = orderRes.data || orderRes;
+      const paymentSessionId = orderData.paymentSessionId || orderData.payment_session_id;
+      const orderId = orderData.orderId || orderData.order_id;
+      const cfEnv = orderData.environment;
 
-      if (!paymentSessionId) {
+      if (!orderRes.success || !paymentSessionId) {
         throw new Error(orderRes.message || 'Failed to initialize Cashfree payment session');
       }
 
       // 2. Open Cashfree Checkout Modal
       const checkoutResult = await openCashfreeCheckout({
         paymentSessionId,
-        redirectTarget: '_modal',
-        returnUrl: `${window.location.origin}/payment-status?order_id={order_id}`
+        environment: cfEnv,
+        returnUrl: `${window.location.origin}/?cf_order_id=${orderId}`
       });
 
       if (!checkoutResult || checkoutResult.cancelled) {
         setLoading(false);
         return;
       }
+      if (!checkoutResult.success) {
+        throw new Error(checkoutResult.error?.message || 'Cashfree payment was not completed');
+      }
 
       // 3. Verify Cashfree Payment
       const verifyRes = await api.verifyCashfreePayment({
-        orderId,
+        order_id: orderId,
         paymentSessionId,
         orderAmount: rankxFeeAmount
       });
 
+      if (!verifyRes || !verifyRes.success) {
+        throw new Error(verifyRes?.message || 'Payment verification failed');
+      }
+
       // 4. Complete RANKEX registration with verified payment
       const res = await api.registerRankX({
         ...formData,
+        email: studentEmail,
         examMode: 'ONLINE',
         centreId: ONLINE_CBT_CENTRE.id,
         centreName: ONLINE_CBT_CENTRE.name,
         centreAddress: ONLINE_CBT_CENTRE.address,
         paymentMode: 'CASHFREE',
-        transactionId: verifyRes.data?.paymentId || orderId,
+        transactionId: verifyRes.data?.cf_payment_id || orderId,
         orderId: orderId,
         gateway: 'CASHFREE'
       });
@@ -354,10 +369,10 @@ export default function RankXModal({
       <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-6 max-h-[92vh] flex flex-col">
         
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-brand-navy to-brand-navyCard p-5 sm:p-6 text-white flex items-center justify-between border-b border-brand-yellow/30 flex-shrink-0">
+        <div className="bg-gradient-to-r from-brand-navy to-brand-navyCard p-4 sm:p-5 text-white flex items-center justify-between border-b border-brand-yellow/30 flex-shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-brand-yellow text-brand-navy flex items-center justify-center font-black shadow-md">
-              <Award className="w-6 h-6" />
+            <div className="bg-white/95 px-2.5 py-1 rounded-xl shadow-xs inline-flex items-center">
+              <RankexLogo className="h-7 sm:h-8 w-auto" />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -365,14 +380,14 @@ export default function RankXModal({
                   Scholarship Entrance Exam &bull; Online &amp; Offline
                 </span>
               </div>
-              <h3 className="text-xl sm:text-2xl font-black text-white">
-                RANKEX 2027 Examination Registration
+              <h3 className="text-lg sm:text-xl font-black text-white">
+                <RankexBrandText suffix="2027 Examination Registration" isDark={true} />
               </h3>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition"
+            className="p-2 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition cursor-pointer"
             title="Close"
           >
             <X className="w-5 h-5" />
@@ -392,7 +407,7 @@ export default function RankXModal({
                 <AlertCircle className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
                   <p className="font-extrabold">
-                    RANKEX 2027: Talent &amp; Excellence ka Mahasangram (160 Marks, 40 Qs, 1 Hr)
+                    <RankexBrandText suffix="2027: Talent &amp; Excellence ka Mahasangram (160 Marks, 40 Qs, 1 Hr)" />
                   </p>
                   <p className="text-slate-600">
                     All-India <strong>Online CBT Scholarship Entrance Exam</strong> (Appear from Home via Smartphone / Laptop). Registration fee: <strong className="text-emerald-700">₹{rankxFeeAmount}</strong>.
@@ -1016,19 +1031,16 @@ export default function RankXModal({
                 {/* Admit Card Top Header */}
                 <div className="flex items-center justify-between border-b-2 border-brand-navy pb-4 mb-5">
                   <div className="flex items-center gap-3">
-                    <img
-                      src="/assets/web/logo.png"
-                      alt="Rankers Path"
-                      className="h-10 w-auto object-contain"
-                    />
-                    <div>
-                      <h4 className="text-base font-black text-brand-navy tracking-wider leading-none">
-                        RANKERS PATH
-                      </h4>
-                      <p className="text-[11px] font-bold text-slate-600 mt-1 uppercase tracking-wider">
-                        Official Candidate Admit Card &bull; RANKEX 2027
-                      </p>
-                    </div>
+                    <span className="inline-flex flex-col items-stretch">
+                      <img
+                        src="/assets/web/header-logo.png"
+                        alt="RankersPath"
+                        className="h-8 w-auto object-contain"
+                      />
+                      <span className="block h-[2.5px] w-full bg-[#E11D24] rounded-full mt-0.5" aria-hidden="true" />
+                    </span>
+                    <div className="h-8 w-px bg-slate-300 hidden sm:block" />
+                    <RankexLogo className="h-8 w-auto hidden sm:block" />
                   </div>
                   <div className="text-right">
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Roll Number</span>

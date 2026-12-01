@@ -67,7 +67,7 @@ export default function TestimonialsSection({ onOpenRSAT, onOpenRankX, onOpenEnq
           </div>
 
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-brand-navy tracking-tight">
-            What Our Students Say About <span className="text-brand-yellowDark">Rankers Path</span>
+            What Our Students Say About <span className="text-brand-yellowDark">RankersPath</span>
           </h2>
 
           <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">

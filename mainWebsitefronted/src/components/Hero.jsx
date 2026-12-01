@@ -17,10 +17,14 @@ import {
   Clock,
   BookOpen
 } from 'lucide-react';
+import { RankersPathBrandLogo } from './RankersPathLogo';
 
-export default function Hero({ onOpenRankX, onOpenRSAT, onOpenEnquiry, onOpenAdmission }) {
+export default function Hero({ cmsContent, onOpenRankX, onOpenRSAT, onOpenEnquiry, onOpenAdmission }) {
   // Slider state
   const [currentSlide, setCurrentSlide] = useState(0);
+  const waNum = String(cmsContent?.whatsappNumber || '919131435511').replace(/\D/g, '');
+  const nextBatchDate = cmsContent?.nextBatchDate || '24 June 2026';
+  const dropperNotice = cmsContent?.dropperBatchAlert || 'Zero distraction, dedicated 1:1 doubt clearance, and personalized rank mentoring by senior Kota legends.';
 
   // 4 Panoramic Slides (Panoramic Banner Carousel)
   const slides = [
@@ -29,7 +33,7 @@ export default function Hero({ onOpenRankX, onOpenRSAT, onOpenEnquiry, onOpenAdm
       bgGradient: 'from-[#FFB800] via-[#FBBF24] to-[#F59E0B]',
       badge: null,
       tagline: 'Safalta Ka Sankalp',
-      titleHighlight: 'RANKERS PATH',
+      titleHighlight: 'RANKERSPATH',
       titleSub: 'AT',
       cityName: 'Indore',
       subtitle: 'Excellence in JEE and NEET preparation is closer than ever.',
@@ -75,14 +79,14 @@ export default function Hero({ onOpenRankX, onOpenRSAT, onOpenEnquiry, onOpenAdm
       badge: 'UPCOMING BATCH ALERT',
       titleHighlight: 'NEET & JEE',
       titleSub: 'DROPPER BATCH',
-      cityName: '24 June 2026',
-      subtitle: 'Zero distraction, dedicated 1:1 doubt clearance, and personalized rank mentoring by senior Kota legends.',
+      cityName: nextBatchDate,
+      subtitle: dropperNotice,
       features: ['Led by Founding Mentors', 'Daily 1 Hr Doubt Resolution', 'Limited 30–40 Seats per Batch'],
       ctaText: 'Enquire for Dropper Batch',
       ctaAction: onOpenEnquiry,
       secondaryText: 'Download Syllabus',
       secondaryAction: () => {
-        window.open('https://wa.me/919131435511?text=Hi%2C%20please%20send%20me%20the%20Dropper%20Batch%20syllabus%20and%20fee%20structure.', '_blank');
+        window.open(`https://wa.me/${waNum}?text=Hi%2C%20please%20send%20me%20the%20Dropper%20Batch%20syllabus%20and%20fee%20structure.`, '_blank');
       }
     }
   ];
@@ -119,7 +123,7 @@ export default function Hero({ onOpenRankX, onOpenRSAT, onOpenEnquiry, onOpenAdm
           {slides.map((slide, idx) => (
             <div
               key={slide.id}
-              className={`min-w-full relative flex items-center justify-between py-12 sm:py-16 lg:py-20 px-6 sm:px-12 lg:px-20 bg-gradient-to-r ${slide.bgGradient}`}
+              className={`min-w-full relative flex items-center justify-between pt-8 pb-16 sm:py-16 lg:py-20 px-4 sm:px-14 lg:px-20 bg-gradient-to-r ${slide.bgGradient}`}
             >
               {/* Decorative Subtle Patterns */}
               <div className="absolute inset-0 bg-white/5 opacity-40 pointer-events-none"></div>
@@ -143,7 +147,22 @@ export default function Hero({ onOpenRankX, onOpenRSAT, onOpenEnquiry, onOpenAdm
                     <h1 className={`text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-none uppercase ${
                       slide.isDark ? 'text-white' : 'text-brand-navy'
                     }`}>
-                      {slide.titleHighlight}
+                      {slide.id === 1 ? (
+                        <span className="inline-flex items-center max-w-full">
+                          <RankersPathBrandLogo className="h-9 sm:h-14 lg:h-16 max-w-full w-auto inline-block drop-shadow-md select-none" />
+                        </span>
+                      ) : slide.id === 2 ? (
+                        <span className="inline-flex items-center">
+                          <img
+                            src="/assets/web/rankex-2027-logo.png"
+                            alt="RANKEX 2027 — Excellence Exam"
+                            className="h-12 sm:h-16 lg:h-20 w-auto object-contain drop-shadow-xl select-none"
+                            draggable="false"
+                          />
+                        </span>
+                      ) : (
+                        slide.titleHighlight
+                      )}
                       <span className="sr-only"> — Best NEET &amp; IIT-JEE Coaching Institute in Indore | Vijay Nagar Main Campus</span>
                     </h1>
                     <div className="flex items-center justify-center lg:justify-start gap-3">
@@ -161,7 +180,7 @@ export default function Hero({ onOpenRankX, onOpenRSAT, onOpenEnquiry, onOpenAdm
                       </span>
                     </div>
 
-                    {/* Tagline placed directly below RANKERS PATH at Indore */}
+                    {/* Tagline placed directly below RANKERSPATH at Indore */}
                     {slide.tagline && (
                       <div className="pt-2 flex justify-center lg:justify-start">
                         <span className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs sm:text-sm font-black uppercase tracking-wider ${
@@ -235,7 +254,7 @@ export default function Hero({ onOpenRankX, onOpenRSAT, onOpenEnquiry, onOpenAdm
                     <div className="rounded-3xl overflow-hidden shadow-2xl border-4 border-white/60 bg-white group">
                       <img
                         src="/assets/web/faculty-team-full.png"
-                        alt="Rankers Path Mentors of AIR 1 to 100 Indore"
+                        alt="RankersPath Mentors of AIR 1 to 100 Indore"
                         className="w-full h-auto object-contain max-h-[320px] mx-auto transform group-hover:scale-105 transition duration-500 bg-white"
                       />
                       
@@ -248,8 +267,8 @@ export default function Hero({ onOpenRankX, onOpenRSAT, onOpenEnquiry, onOpenAdm
                     </div>
 
                     {/* Floating Corner Badge */}
-                    <div className="absolute -top-3 -right-3 bg-white text-brand-navy px-3.5 py-1.5 rounded-full shadow-xl font-black text-xs uppercase tracking-wider border-2 border-brand-yellow flex items-center gap-1.5 z-10">
-                      <Award className="w-4 h-4 text-brand-yellow" />
+                    <div className="absolute -top-3 right-2 sm:-right-3 bg-white text-brand-navy px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full shadow-xl font-black text-[11px] sm:text-xs uppercase tracking-wider border-2 border-brand-yellow flex items-center gap-1.5 z-10">
+                      <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-yellow" />
                       <span>Mentors of AIR 1 to 100</span>
                     </div>
                   </div>
@@ -260,21 +279,23 @@ export default function Hero({ onOpenRankX, onOpenRSAT, onOpenEnquiry, onOpenAdm
           ))}
         </div>
 
-        {/* Carousel Arrow Controls (Left & Right Buttons from Screenshot) */}
+        {/* Carousel Arrow Controls */}
         <button
+          type="button"
           onClick={prevSlide}
-          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center transition backdrop-blur-sm z-20"
+          className="absolute bottom-2.5 left-3 sm:left-4 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-black/45 hover:bg-black/70 text-white flex items-center justify-center transition backdrop-blur-sm z-20 cursor-pointer"
           aria-label="Previous slide"
         >
-          <ChevronLeft className="w-6 h-6 sm:w-7 sm:h-7" />
+          <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
         </button>
 
         <button
+          type="button"
           onClick={nextSlide}
-          className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center transition backdrop-blur-sm z-20"
+          className="absolute bottom-2.5 right-3 sm:right-4 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-black/45 hover:bg-black/70 text-white flex items-center justify-center transition backdrop-blur-sm z-20 cursor-pointer"
           aria-label="Next slide"
         >
-          <ChevronRight className="w-6 h-6 sm:w-7 sm:h-7" />
+          <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
         </button>
 
         {/* Dot Indicators */}

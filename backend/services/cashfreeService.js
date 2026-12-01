@@ -142,7 +142,7 @@ async function createCashfreeOrder({
     receiptNumber,
     metadata: {
       orderNote,
-      cashfreeEnvironment: CASHFREE_ENV,
+      cashfreeEnvironment: env,
       customerDetails: {
         name: customerName,
         phone: customerPhone,
@@ -159,7 +159,7 @@ async function createCashfreeOrder({
     order_amount: formattedAmount,
     order_currency: currency,
     receipt_number: receiptNumber,
-    environment: CASHFREE_ENV
+    environment: env
   };
 }
 

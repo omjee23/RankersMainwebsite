@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { collections } = require('../config/db');
+const { authMiddleware } = require('../middlewares/authMiddleware');
+const { roleMiddleware } = require('../middlewares/roleMiddleware');
 
 // Helper to generate clean Jitsi room name
 function sanitizeRoomName(text) {
@@ -156,7 +158,7 @@ router.get('/:id', (req, res) => {
 });
 
 // POST /api/live-classes - Schedule a new class / test slot (Admin)
-router.post('/', (req, res) => {
+router.post('/', authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher']), (req, res) => {
   try {
     const {
       title,
@@ -245,7 +247,7 @@ router.post('/', (req, res) => {
 });
 
 // POST /api/live-classes/bulk-plan - Bulk plan 1-month or 2-months schedule (Admin)
-router.post('/bulk-plan', (req, res) => {
+router.post('/bulk-plan', authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher']), (req, res) => {
   try {
     const {
       stream = 'NEET',
@@ -338,7 +340,7 @@ router.post('/bulk-plan', (req, res) => {
 });
 
 // PUT /api/live-classes/:id - Update class / on-the-fly daily edit (Admin)
-router.put('/:id', (req, res) => {
+router.put('/:id', authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher']), (req, res) => {
   try {
     const updates = { ...req.body };
     if (updates.roomName) {
@@ -360,14 +362,31 @@ router.put('/:id', (req, res) => {
   }
 });
 
+// DELETE /api/live-classes/:id - Delete a scheduled class (Admin)
+router.delete('/:id', authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher']), (req, res) => {
+  try {
+    const deleted = collections.liveClasses.deleteById(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Class schedule not found' });
+    }
+    res.json({
+      success: true,
+      message: 'Class schedule deleted successfully'
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // GET /api/live-classes/pin/:pin - Fast Digital Board Touch Screen Launcher
 router.get('/pin/:pin', (req, res) => {
   try {
     const { pin } = req.params;
     const cleanPin = (pin || '').trim();
-    const item = collections.liveClasses.find({ boardQuickPin: cleanPin })[0] ||
-      collections.liveClasses.find({ status: 'LIVE' })[0] ||
-      collections.liveClasses.find({ status: 'SCHEDULED' })[0];
+    if (!cleanPin) {
+      return res.status(400).json({ success: false, message: 'Board PIN is required.' });
+    }
+    const item = collections.liveClasses.find({ boardQuickPin: cleanPin })[0];
 
     if (!item) {
       return res.status(404).json({ success: false, message: 'No live class found matching this Board PIN.' });
@@ -390,7 +409,7 @@ router.get('/pin/:pin', (req, res) => {
 });
 
 // POST /api/live-classes/:id/start-board-broadcast - 1-Click Launch from Digital Board with WhatsApp alert
-router.post('/:id/start-board-broadcast', (req, res) => {
+router.post('/:id/start-board-broadcast', authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher']), (req, res) => {
   try {
     const { id } = req.params;
     const item = collections.liveClasses.findById(id);
@@ -407,7 +426,7 @@ router.post('/:id/start-board-broadcast', (req, res) => {
     const hostJitsiUrl = `https://meet.jit.si/${updated.roomName}#userInfo.displayName=${encodeURIComponent(updated.facultyName + ' (Digital Board Host)')}&config.prejoinPageEnabled=false&config.disableDeepLinking=true&config.resolution=1080&config.constraints.video.height.ideal=1080&config.startWithAudioMuted=false&config.startWithVideoMuted=false`;
 
     // WhatsApp batch alert message
-    const msg = `🔴 *LIVE CLASS ALERT - RANKERS PATH*\n\n` +
+    const msg = `🔴 *LIVE CLASS ALERT - RANKERSPATH*\n\n` +
       `📚 *${updated.title}*\n` +
       `👨‍🏫 Faculty: *${updated.facultyName}*\n` +
       `🎯 Stream: *${updated.stream} (${updated.targetBatch})*\n` +

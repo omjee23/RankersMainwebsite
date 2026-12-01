@@ -539,7 +539,7 @@
         "category": "RSAT",
         "isPublished": true,
         "examType": "RSAT_ONLINE",
-        "examTitle": "Rankers Path Scholarship Admission Test (RSAT)",
+        "examTitle": "RankersPath Scholarship Admission Test (RSAT)",
         "durationMinutes": 45,
         "startedAt": "2026-09-27T14:09:31.049Z",
         "serverDeadline": "2026-09-27T14:54:31.049Z",
@@ -1251,7 +1251,7 @@
         "active": false,
         "isPublishedToStudents": true,
         "scheduledDate": "Live 24x7",
-        "banner": "Rankers Path Scholarship Admission Test",
+        "banner": "RankersPath Scholarship Admission Test",
         "patternType": "SCHOLARSHIP_RSAT",
         "directorApproval": {
           "status": "APPROVED",
@@ -2069,7 +2069,7 @@
       {
         "id": "gal-2",
         "src": "/assets/web/gallery-2.jpg",
-        "title": "Students at Rankers Path Study Hall",
+        "title": "Students at RankersPath Study Hall",
         "tag": "Campus",
         "description": "Quiet, air-conditioned self-study hall at Vijay Nagar Main Campus.",
         "order": 2,
@@ -4299,7 +4299,7 @@
         "status": "INITIATED",
         "receiptNumber": "RPX-REC-2026-88781",
         "metadata": {
-          "orderNote": "Rankers Path: RSAT_EXAM_FEE",
+          "orderNote": "RankersPath: RSAT_EXAM_FEE",
           "cashfreeEnvironment": "TEST",
           "customerDetails": {
             "name": "Rahul Sharma (RSAT Aspirant)",
@@ -4346,7 +4346,7 @@
         "status": "INITIATED",
         "receiptNumber": "RPX-REC-2026-85739",
         "metadata": {
-          "orderNote": "Rankers Path: COURSE_ADMISSION_FEE",
+          "orderNote": "RankersPath: COURSE_ADMISSION_FEE",
           "cashfreeEnvironment": "TEST",
           "customerDetails": {
             "name": "Test User",
@@ -7981,7 +7981,7 @@
         "id": "mat-007",
         "createdAt": "2026-09-15T12:00:00Z",
         "updatedAt": "2026-10-01T16:27:25.053Z",
-        "title": "Rankers Path Official Student Offline Admission Application Form",
+        "title": "RankersPath Official Student Offline Admission Application Form",
         "category": "FORM",
         "subject": "General",
         "stream": "ALL",
@@ -7992,7 +7992,7 @@
         "downloadCount": 3100,
         "chapter": "Foundational Topics",
         "part": "Part 1",
-        "partTitle": "Rankers Path Official Student Offline Admission Application Form"
+        "partTitle": "RankersPath Official Student Offline Admission Application Form"
       },
       {
         "id": "mat-008",
@@ -8238,7 +8238,7 @@
         "batch": "Alumni • NEET 2-Year Classroom",
         "photo": "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=150&q=80",
         "rating": 5,
-        "quote": "The mentorship I received from Rankers Path faculty laid the foundation of my medical journey. The rigorous Sunday test series and revision capsules gave me the calm temperament on exam day.",
+        "quote": "The mentorship I received from RankersPath faculty laid the foundation of my medical journey. The rigorous Sunday test series and revision capsules gave me the calm temperament on exam day.",
         "featured": true,
         "active": true,
         "order": 3,
@@ -8313,7 +8313,7 @@
         "batch": "Class 10th • Foundation & Olympiad",
         "photo": "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=150&q=80",
         "rating": 5,
-        "quote": "Rankers Path Foundation built my logical reasoning and science fundamentals from Class 9th. School exams feel effortless and I feel completely prepared for 11th competitive batches.",
+        "quote": "RankersPath Foundation built my logical reasoning and science fundamentals from Class 9th. School exams feel effortless and I feel completely prepared for 11th competitive batches.",
         "featured": true,
         "active": true,
         "order": 8,

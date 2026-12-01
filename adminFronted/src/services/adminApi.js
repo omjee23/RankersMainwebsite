@@ -1,5 +1,11 @@
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? '/api' : 'http://localhost:5002/api');
 
+export const MAIN_WEBSITE_URL =
+  import.meta.env.VITE_MAIN_WEBSITE_URL ||
+  (typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+    ? 'https://rankerspath.in'
+    : 'http://localhost:5175');
+
 function getAdminHeaders() {
   const token = localStorage.getItem('rp_admin_token');
   return {
@@ -17,12 +23,17 @@ export const adminApi = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
       });
-      return await res.json();
+      const data = await res.json();
+      if (data.success && data.data?.token) {
+        localStorage.setItem('rp_admin_token', data.data.token);
+        localStorage.setItem('rp_admin_user', JSON.stringify(data.data.user));
+      }
+      return data;
     } catch (err) {
       console.warn('API error, using dev login simulation:', err.message);
       const cleanEmail = String(email).trim().toLowerCase();
       if (cleanEmail === 'rankerspath.edu@gmail.com' && password === 'Rankerspath@321') {
-        const staff = { id: 'admin-rankerspath-edu', fullName: 'Rankers Path Admin', email: 'rankerspath.edu@gmail.com', role: 'admin' };
+        const staff = { id: 'admin-rankerspath-edu', fullName: 'RankersPath Admin', email: 'rankerspath.edu@gmail.com', role: 'admin' };
         localStorage.setItem('rp_admin_token', 'dev-admin-jwt');
         localStorage.setItem('rp_admin_user', JSON.stringify(staff));
         return { success: true, data: { user: staff, token: 'dev-admin-jwt' } };
@@ -166,7 +177,7 @@ export const adminApi = {
             studentName: 'Priyanshu Patidar',
             mobile: '9131435511',
             category: 'RSAT',
-            examTitle: 'Rankers Path Scholarship Admission Test (RSAT)',
+            examTitle: 'RankersPath Scholarship Admission Test (RSAT)',
             score: 20,
             maxMarks: 24,
             percentage: 83,
@@ -204,7 +215,7 @@ export const adminApi = {
             studentName: 'Rohit Jaiswal',
             mobile: '9752098765',
             category: 'RSAT',
-            examTitle: 'Rankers Path Scholarship Admission Test (RSAT)',
+            examTitle: 'RankersPath Scholarship Admission Test (RSAT)',
             score: 12,
             maxMarks: 24,
             percentage: 50,
@@ -424,8 +435,8 @@ export const adminApi = {
   },
 
   getDirectorExamSheetUrl(id) {
-    const token = localStorage.getItem('rp_admin_token') || 'local_token';
-    return `${API_BASE_URL}/admin/tests/${id}/export-director-sheet?token=${token}`;
+    const token = localStorage.getItem('rp_admin_token') || '';
+    return `${API_BASE_URL}/admin/tests/${id}/export-director-sheet?token=${encodeURIComponent(token)}`;
   },
 
   // CMS
@@ -462,17 +473,37 @@ export const adminApi = {
 
   // Reports URL
   getReportUrl(type) {
-    const token = localStorage.getItem('rp_admin_token') || 'dev-admin-jwt';
+    const token = localStorage.getItem('rp_admin_token') || '';
     return `${API_BASE_URL}/reports/export/${type}?token=${encodeURIComponent(token)}`;
+  },
+
+  // Upload Offline RANKEX Marks CSV
+  async uploadOfflineMarksCSV(csvText) {
+    try {
+      const token = localStorage.getItem('rp_admin_token');
+      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+      const formData = new FormData();
+      formData.append('marksheet', blob, 'rankex_marks.csv');
+      const res = await fetch(`${API_BASE_URL}/rankx/upload-marks`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error uploading marks CSV' };
+    }
   },
 
   // Faculty & Mentors Management
   async uploadFacultyPhoto(fileOrBlob, filename = 'faculty.jpg') {
     try {
+      const token = localStorage.getItem('rp_admin_token');
       const formData = new FormData();
       formData.append('photo', fileOrBlob, filename);
       const res = await fetch(`${API_BASE_URL}/faculty/upload`, {
         method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: formData
       });
       return await res.json();
@@ -639,7 +670,8 @@ export const adminApi = {
   },
 
   getAdmissionsExportUrl(query = {}) {
-    const qs = new URLSearchParams(query).toString();
+    const token = localStorage.getItem('rp_admin_token') || '';
+    const qs = new URLSearchParams({ ...query, ...(token ? { token } : {}) }).toString();
     return `${API_BASE_URL}/admissions/export/csv?${qs}`;
   },
 
@@ -1130,6 +1162,61 @@ export const adminApi = {
       return await res.json();
     } catch (err) {
       return { success: false, message: err.message };
+    }
+  },
+
+  // ==========================================
+  // WEBSITE CALLBACK ENQUIRIES & QUESTION BULK UPLOAD
+  // ==========================================
+  async getEnquiries() {
+    try {
+      const res = await fetch(`${API_BASE_URL}/cms/enquiries`, {
+        headers: getAdminHeaders()
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message, data: [] };
+    }
+  },
+
+  async updateEnquiry(id, payload) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/cms/enquiries/${id}`, {
+        method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async deleteEnquiry(id) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/cms/enquiries/${id}`, {
+        method: 'DELETE',
+        headers: getAdminHeaders()
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async bulkUploadQuestions(file) {
+    try {
+      const token = localStorage.getItem('rp_admin_token');
+      const formData = new FormData();
+      formData.append('csvFile', file);
+      const res = await fetch(`${API_BASE_URL}/questions/bulk-upload`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error uploading questions CSV' };
     }
   }
 };

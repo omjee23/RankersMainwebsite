@@ -30,6 +30,7 @@ import {
   LogOut
 } from 'lucide-react';
 import { api } from '../services/api';
+import RankexLogo, { RankexBrandText } from './RankexLogo';
 
 const RANKEX_SUBJECTS = [
   { name: 'Physics', questions: 10, marks: 40, icon: '⚡', color: 'from-amber-500 to-yellow-500' },
@@ -215,8 +216,13 @@ export default function RankXDashboardView({
   };
 
   const handleDownloadMaterial = (mat) => {
+    api.trackMaterialDownload(mat.id);
+    if (mat.fileUrl && (mat.fileUrl.startsWith('http://') || mat.fileUrl.startsWith('https://'))) {
+      window.open(mat.fileUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     const dummyText = `=====================================================
-RANKERS PATH INDORE - RANKEX 2027 SCHOLARSHIP PORTAL
+RANKERSPATH INDORE - RANKEX 2027 SCHOLARSHIP PORTAL
 Material: ${mat.title}
 Subject: ${mat.subject} | Category: ${mat.category}
 =====================================================
@@ -253,21 +259,21 @@ For any questions, contact our Academic Counselling Cell:
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             
             {/* Left: Branding & Candidate Profile */}
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full bg-brand-yellow text-brand-navy font-black text-[11px] uppercase tracking-wider">
-                  RANKEX 2027 CANDIDATE PORTAL
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold text-[11px] border border-slate-700">
+            <div className="space-y-2">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="bg-white/95 px-3 py-1.5 rounded-xl shadow-xs border border-slate-700/60 inline-flex items-center">
+                  <RankexLogo className="h-8 sm:h-9 w-auto" />
+                </div>
+                <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs border border-slate-700">
                   Roll No: <strong className="text-white font-mono">{regData?.rollNumber || 'RPX-2027-AWAITING'}</strong>
                 </span>
                 {isPaid ? (
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-[11px] border border-emerald-500/30 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> ₹100 Fee Paid ✓
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 font-bold text-xs border border-emerald-500/30 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> ₹100 Fee Paid ✓
                   </span>
                 ) : (
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold text-[11px] border border-amber-500/30 flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" /> Fee Pending (₹100)
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold text-xs border border-amber-500/30 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5" /> Fee Pending (₹100)
                   </span>
                 )}
               </div>
@@ -413,7 +419,7 @@ For any questions, contact our Academic Counselling Cell:
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                      RANKEX 2027 Online Examination Window
+                      <RankexBrandText suffix="2027 Online Examination Window" />
                     </span>
                   </div>
 
@@ -518,7 +524,7 @@ For any questions, contact our Academic Counselling Cell:
             {/* Four Subject Pills */}
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
               <h3 className="text-base font-extrabold text-slate-900">
-                RANKEX 2027 Section Breakdown
+                <RankexBrandText suffix="2027 Section Breakdown" />
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {RANKEX_SUBJECTS.map((sub, i) => (
@@ -548,7 +554,7 @@ For any questions, contact our Academic Counselling Cell:
                 Official Examination Pattern
               </span>
               <h2 className="text-2xl font-black text-slate-900">
-                RANKEX 2027 Comprehensive Syllabus &amp; Subject Weightage
+                <RankexBrandText suffix="2027 Comprehensive Syllabus &amp; Subject Weightage" />
               </h2>
               <p className="text-xs text-slate-500 mt-1">
                 Specially curated by Kota Senior Faculty to assess aptitude, analytical reasoning and foundational concepts.
@@ -617,7 +623,7 @@ For any questions, contact our Academic Counselling Cell:
                     High-Yield Preparation Desk
                   </span>
                   <h2 className="text-2xl font-black text-slate-900">
-                    RANKEX 2027 Sample Mock Papers &amp; Handbooks
+                    <RankexBrandText suffix="2027 Sample Mock Papers &amp; Handbooks" />
                   </h2>
                 </div>
 
@@ -685,7 +691,9 @@ For any questions, contact our Academic Counselling Cell:
             <div className="flex items-center justify-between pb-4 border-b border-slate-200">
               <div>
                 <span className="text-[10px] font-extrabold uppercase text-slate-400">Hall Ticket</span>
-                <h3 className="text-xl font-black text-slate-900">RANKEX 2027 Official Admit Card</h3>
+                <h3 className="text-xl font-black text-slate-900">
+                  <RankexBrandText suffix="2027 Official Admit Card" />
+                </h3>
               </div>
               <button
                 onClick={() => window.print()}
@@ -698,9 +706,12 @@ For any questions, contact our Academic Counselling Cell:
 
             <div className="p-6 rounded-2xl border-2 border-slate-900 space-y-6 bg-slate-50/30">
               <div className="flex items-center justify-between border-b border-slate-300 pb-4">
-                <div>
-                  <h4 className="text-lg font-black text-slate-900">RANKERS PATH INDORE</h4>
-                  <p className="text-xs text-slate-600">All-India Talent Search &amp; Scholarship Entrance Examination</p>
+                <div className="flex items-center gap-3">
+                  <RankexLogo className="h-8 w-auto" />
+                  <div>
+                    <h4 className="text-base font-black text-slate-900">RANKERSPATH INDORE</h4>
+                    <p className="text-[11px] text-slate-600">All-India Talent Search &amp; Scholarship Entrance Examination</p>
+                  </div>
                 </div>
                 <div className="text-right">
                   <span className="text-xs font-mono font-bold text-slate-700">Roll No: {regData?.rollNumber || 'RPX-2027-0042'}</span>

@@ -51,7 +51,7 @@ export default function DigitalBoardHostModal({ isOpen, onClose, initialPin = nu
   if (!isOpen) return null;
 
   const roomName = classData?.roomName || 'RankersPath_Epson75_Studio';
-  const facultyName = classData?.facultyName || 'Rankers Path Senior Faculty';
+  const facultyName = classData?.facultyName || 'RankersPath Senior Faculty';
   const classTitle = classData?.title || 'Hybrid Classroom Lecture on Digital Board';
   const batchName = classData?.targetBatch || 'Diamond / Leader Batch';
   const subject = classData?.subject || 'Physics / Chemistry / Mathematics';
@@ -64,13 +64,13 @@ export default function DigitalBoardHostModal({ isOpen, onClose, initialPin = nu
   };
 
   const handleSendWhatsAppAlert = () => {
-    const msg = `🔴 *LIVE CLASS ALERT - RANKERS PATH*\n\n` +
+    const msg = `🔴 *LIVE CLASS ALERT - RANKERSPATH*\n\n` +
       `📚 *${classTitle}*\n` +
       `👨‍🏫 Faculty: *${facultyName}*\n` +
       `🎯 Stream: *${classData?.stream || 'NEET/JEE'} (${batchName})*\n` +
       `📺 Studio: *Epson 75" 4K Smart Board (Vijay Nagar Centre - Hall 1)*\n\n` +
       `👉 Join Live Class on Student Portal:\n` +
-      `http://localhost:5175\n\n` +
+      `${typeof window !== 'undefined' ? window.location.origin : 'https://rankerspath.in'}\n\n` +
       `Class has commenced on the digital smart board. Please join immediately with your notes!`;
     
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
@@ -289,7 +289,7 @@ export default function DigitalBoardHostModal({ isOpen, onClose, initialPin = nu
             <div className="pt-3 border-t border-slate-800 text-[11px] text-slate-500 space-y-1">
               <div className="flex items-center gap-1.5 text-emerald-400 font-bold">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Rankers Path Secure Stream</span>
+                <span>RankersPath Secure Stream</span>
               </div>
               <p>Room: <span className="font-mono text-slate-400">{roomName}</span></p>
             </div>

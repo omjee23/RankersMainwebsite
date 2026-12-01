@@ -28,7 +28,7 @@ import {
   Share2,
   Send
 } from 'lucide-react';
-import { adminApi } from '../services/adminApi';
+import { adminApi, MAIN_WEBSITE_URL } from '../services/adminApi';
 
 export default function AdmissionsDesk() {
   const [admissions, setAdmissions] = useState([]);
@@ -797,7 +797,7 @@ export default function AdmissionsDesk() {
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">Heard About Rankers Path:</span>
+                    <span className="text-slate-400 block text-[10px]">Heard About RankersPath:</span>
                     <span className="font-semibold text-slate-700">{selectedAdm.source || 'Website'}</span>
                   </div>
                 </div>
@@ -1085,7 +1085,7 @@ export default function AdmissionsDesk() {
 
               <div className="pt-1 text-[11px] text-slate-500">
                 <span>Portal Link: </span>
-                <span className="font-mono font-bold text-slate-700">http://localhost:5175/</span>
+                <span className="font-mono font-bold text-slate-700">{MAIN_WEBSITE_URL}/</span>
               </div>
             </div>
 
@@ -1094,7 +1094,7 @@ export default function AdmissionsDesk() {
               {generatedCreds.mobile && (
                 <a
                   href={`https://wa.me/91${generatedCreds.mobile.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(
-                    `Dear ${generatedCreds.studentName},\nCongratulations! Your admission at Rankers Path is confirmed.\n\nYour Student Portal Credentials are:\nStudent ID: ${generatedCreds.studentId}\nPassword: ${generatedCreds.password}\nLogin at: http://localhost:5175/\n\nTeam Rankers Path Indore`
+                    `Dear ${generatedCreds.studentName},\nCongratulations! Your admission at RankersPath is confirmed.\n\nYour Student Portal Credentials are:\nStudent ID: ${generatedCreds.studentId}\nPassword: ${generatedCreds.password}\nLogin at: ${MAIN_WEBSITE_URL}/\n\nTeam RankersPath Indore`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -1108,7 +1108,7 @@ export default function AdmissionsDesk() {
               <button
                 type="button"
                 onClick={() => {
-                  const fullMsg = `Dear ${generatedCreds.studentName}, your Rankers Path Student Portal ID is ${generatedCreds.studentId} and Password is ${generatedCreds.password}. Login at http://localhost:5175/`;
+                  const fullMsg = `Dear ${generatedCreds.studentName}, your RankersPath Student Portal ID is ${generatedCreds.studentId} and Password is ${generatedCreds.password}. Login at ${MAIN_WEBSITE_URL}/`;
                   handleCopyText(fullMsg, 'all');
                 }}
                 className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2"

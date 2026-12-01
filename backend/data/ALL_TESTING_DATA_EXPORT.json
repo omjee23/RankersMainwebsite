@@ -779,7 +779,7 @@
         "status": "INITIATED",
         "receiptNumber": "RPX-REC-2026-88781",
         "metadata": {
-          "orderNote": "Rankers Path: RSAT_EXAM_FEE",
+          "orderNote": "RankersPath: RSAT_EXAM_FEE",
           "cashfreeEnvironment": "TEST",
           "customerDetails": {
             "name": "Rahul Sharma (RSAT Aspirant)",
@@ -826,7 +826,7 @@
         "status": "INITIATED",
         "receiptNumber": "RPX-REC-2026-85739",
         "metadata": {
-          "orderNote": "Rankers Path: COURSE_ADMISSION_FEE",
+          "orderNote": "RankersPath: COURSE_ADMISSION_FEE",
           "cashfreeEnvironment": "TEST",
           "customerDetails": {
             "name": "Test User",
@@ -1209,7 +1209,7 @@
         "category": "RSAT",
         "isPublished": true,
         "examType": "RSAT_ONLINE",
-        "examTitle": "Rankers Path Scholarship Admission Test (RSAT)",
+        "examTitle": "RankersPath Scholarship Admission Test (RSAT)",
         "durationMinutes": 45,
         "startedAt": "2026-09-27T14:09:31.049Z",
         "serverDeadline": "2026-09-27T14:54:31.049Z",

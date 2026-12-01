@@ -32,9 +32,10 @@ router.get('/fee-status/:mobile', checkRankXFeeStatus);
 router.get('/notifications/:mobile', getRankXNotifications);
 
 // Unified Admin RANKEX Command Centre
-router.get('/command-center', getRankXCommandCenterData);
-router.post('/create-paper', createRankXPaper);
-router.put('/set-active-paper/:id', setActiveRankXPaper);
+const adminOnly = [authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher'])];
+router.get('/command-center', ...adminOnly, getRankXCommandCenterData);
+router.post('/create-paper', ...adminOnly, createRankXPaper);
+router.put('/set-active-paper/:id', ...adminOnly, setActiveRankXPaper);
 
 // Admin / Teacher: Upload marksheet CSV
 router.post(

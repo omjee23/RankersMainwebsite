@@ -83,7 +83,7 @@ const FALLBACK_FACULTY = [
     subject: 'Faculty',
     exp: 'Announcement Coming Soon',
     photo: '/assets/web/faculty-coming-soon.svg',
-    bio: 'Distinguished senior faculty mentor joining Rankers Path core founding team. Official announcement coming soon.',
+    bio: 'Distinguished senior faculty mentor joining RankersPath core founding team. Official announcement coming soon.',
     showOnHome: true,
     isComingSoon: true,
     order: 6
@@ -173,7 +173,7 @@ export default function TeamPageView({ onBack, onOpenEnquiry }) {
             </h1>
 
             <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-              Every educator at Rankers Path carries a minimum of 15–30 years of verified classroom teaching experience. 
+              Every educator at RankersPath carries a minimum of 15–30 years of verified classroom teaching experience. 
               No junior substitute teachers — you learn directly from the master educators.
             </p>
           </div>
@@ -296,18 +296,18 @@ export default function TeamPageView({ onBack, onOpenEnquiry }) {
               Indore&apos;s Premier Teaching Force
             </span>
             <h3 className="text-2xl sm:text-3xl font-black mt-1 text-white">
-              The Complete Rankers Path Academic Powerhouse
+              The Complete RankersPath Academic Powerhouse
             </h3>
             <p className="text-slate-300 text-sm mt-2">
-              Ramakant Deshmukh (Botany), Bhaskar Sharma (Chemistry), Sanjay Chauhan (Zoology), 
-              Jaivir Singh (Physics), Ashlesha Phadnis (Chemistry), Sanjay Chaurasia (Maths), Abhishek Jaiswal (Maths) &amp; Distinguished Founding Mentors.
+              Sandeep Bamnia (Physics), Ramakant Deshmukh (Botany), Ashlesha Phadnis (Chemistry), Sanjay Chauhan (Zoology),
+              Jaivir Singh (Physics), Sanjay Chaurasia (Maths), SKS Sir (Maths), Bhaskar Sharma (Chemistry) &amp; Abhishek Jaiswal (Maths).
             </p>
           </div>
           
-          <div className="rounded-2xl overflow-hidden shadow-inner border border-white/20 bg-white/5 p-2 sm:p-4">
+          <div className="rounded-2xl overflow-hidden shadow-inner border border-white/20 bg-white p-2 sm:p-4">
             <img
               src="/assets/web/faculty-team-full.png"
-              alt="Rankers Path Complete Faculty Team Indore"
+              alt="RankersPath Complete Faculty Team Indore"
               className="w-full h-auto object-contain mx-auto rounded-xl"
             />
           </div>

@@ -24,7 +24,7 @@ import {
   Send,
   Mic
 } from 'lucide-react';
-import { adminApi } from '../services/adminApi';
+import { adminApi, MAIN_WEBSITE_URL } from '../services/adminApi';
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -101,13 +101,13 @@ export default function LiveClassesDesk() {
   };
 
   const handleSendWhatsAppBatchAlert = (c) => {
-    const msg = `🔴 *LIVE CLASS ALERT - RANKERS PATH*\n\n` +
+    const msg = `🔴 *LIVE CLASS ALERT - RANKERSPATH*\n\n` +
       `📚 *${c.title}*\n` +
       `👨‍🏫 Faculty: *${c.facultyName}*\n` +
       `🎯 Stream: *${c.stream} (${c.targetBatch || 'All Enrolled'})*\n` +
       `📺 Studio: *Epson 75" 4K Smart Board (Vijay Nagar Hall 1)*\n\n` +
       `👉 Join Live Class on Student Portal:\n` +
-      `http://localhost:5175\n\n` +
+      `${MAIN_WEBSITE_URL}\n\n` +
       `Class has commenced on the digital smart board. Please join immediately with your notebook!`;
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
   };
@@ -320,7 +320,7 @@ export default function LiveClassesDesk() {
           classes.find(c => c.status === 'SCHEDULED') ||
           classes[0];
         const activePin = liveOrUpcoming?.boardQuickPin || '4821';
-        const boardLaunchUrl = `http://localhost:5175/?studio=true&pin=${activePin}`;
+        const boardLaunchUrl = `${MAIN_WEBSITE_URL}/?studio=true&pin=${activePin}`;
 
         return (
           <div className="bg-gradient-to-br from-slate-900 via-brand-navy to-slate-900 text-white rounded-3xl p-6 sm:p-7 border-2 border-brand-yellow/40 shadow-xl space-y-6">
@@ -580,7 +580,7 @@ export default function LiveClassesDesk() {
                           </a>
 
                           <a
-                            href={`http://localhost:5175/?studio=true&pin=${c.boardQuickPin || '4821'}`}
+                            href={`${MAIN_WEBSITE_URL}/?studio=true&pin=${c.boardQuickPin || '4821'}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-mono text-[11px] font-black border border-emerald-300 shadow-xs"

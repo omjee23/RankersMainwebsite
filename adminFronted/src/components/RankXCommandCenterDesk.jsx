@@ -210,10 +210,17 @@ export default function RankXCommandCenterDesk() {
       <div className="bg-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-slate-800">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="px-3 py-1 rounded-full bg-brand-yellow text-brand-navy font-black text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5">
-                <Award className="w-3.5 h-3.5 text-brand-navy" />
-                RANKEX 2027 Command Centre
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="bg-white/95 px-3 py-1.5 rounded-xl shadow-xs border border-slate-700/60 inline-flex items-center">
+                <img
+                  src="/assets/web/rankex-logo.png"
+                  alt="RANKEX Excellence Exam"
+                  className="h-8 sm:h-9 w-auto object-contain select-none"
+                  draggable="false"
+                />
+              </div>
+              <span className="px-3 py-1 rounded-full bg-brand-yellow/20 text-brand-yellow border border-brand-yellow/30 font-black text-xs uppercase tracking-wider">
+                Command Centre
               </span>
               <span className="text-xs text-slate-400 font-bold">
                 160 Marks &bull; 40 Qs &bull; Kota Marking (+4, -1)
@@ -221,7 +228,7 @@ export default function RankXCommandCenterDesk() {
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-black text-white">
-              RANKEX Talent Search &amp; Scholarship Desk
+              Talent Search &amp; Scholarship Desk
             </h1>
 
             <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
@@ -409,7 +416,7 @@ export default function RankXCommandCenterDesk() {
                 </h3>
               </div>
               <p className="text-xs text-emerald-700 mt-0.5">
-                These students registered for RANKEX and subsequently converted to full classroom admission at Rankers Path.
+                These students registered for RANKEX and subsequently converted to full classroom admission at RankersPath.
               </p>
             </div>
             <span className="text-xs font-black bg-emerald-600 text-white px-3 py-1 rounded-full">

@@ -2,7 +2,7 @@
   {
     "id": "course-jee-adv",
     "createdAt": "2026-09-30T13:17:24.744Z",
-    "updatedAt": "2026-10-02T15:11:45.257Z",
+    "updatedAt": "2026-12-01T17:45:28.599Z",
     "domainKey": "jee-adv",
     "title": "JEE (Main+Advanced)/IIT-JEE",
     "desc": "JEE (Main+Advanced) Courses builds strong subject knowledge and problem-solving skills to help aspirants ace the exams to get enrolled into IITs.",
@@ -26,7 +26,7 @@
   {
     "id": "course-neet-ug",
     "createdAt": "2026-09-30T13:17:24.745Z",
-    "updatedAt": "2026-09-30T13:17:24.745Z",
+    "updatedAt": "2026-12-01T17:45:28.599Z",
     "domainKey": "neet-ug",
     "title": "Pre-Medical/NEET UG",
     "desc": "NEET-UG Courses sharpen skills essential for medical entrance exams, ensuring students are well-prepared for success in the competitive medical field.",
@@ -50,7 +50,7 @@
   {
     "id": "course-jee-main",
     "createdAt": "2026-09-30T13:17:24.745Z",
-    "updatedAt": "2026-09-30T13:17:24.745Z",
+    "updatedAt": "2026-12-01T17:45:28.599Z",
     "domainKey": "jee-main",
     "title": "JEE (Main)",
     "desc": "JEE (Main) courses are designed to provide students with a significant competitive edge for achieving success for their path to NITs, IIITs and equivalent colleges.",
@@ -74,7 +74,7 @@
   {
     "id": "course-pncf",
     "createdAt": "2026-09-30T13:17:24.745Z",
-    "updatedAt": "2026-09-30T13:17:24.745Z",
+    "updatedAt": "2026-12-01T17:45:28.599Z",
     "domainKey": "pncf",
     "title": "Pre-Nurture & Career Foundation",
     "desc": "PNCF Courses for class 6th to 10th nurtures students, establishing a robust groundwork for excelling in competitive exams and Olympiads.",
@@ -98,7 +98,7 @@
   {
     "id": "course-online",
     "createdAt": "2026-09-30T13:17:24.745Z",
-    "updatedAt": "2026-09-30T13:17:24.745Z",
+    "updatedAt": "2026-12-01T17:45:28.599Z",
     "domainKey": "online",
     "title": "RankersPath Online Programs",
     "desc": "New LIVE courses for classes 6-10 and Online Test Series for classes 11, 12 & 12+ to level up JEE & NEET preparation.",

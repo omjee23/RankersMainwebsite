@@ -44,6 +44,7 @@ async function submitAdmission(req, res, next) {
       receiptNo: payload.receiptNo || '',
       date: payload.date || today,
       photoUrl: payload.photoUrl || '',
+      documents: payload.documents || {},
       stream: payload.stream || 'NEET',
       targetClass: payload.targetClass || 'XI studying',
       

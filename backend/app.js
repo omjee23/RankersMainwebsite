@@ -12,7 +12,6 @@ const rankXRoutes = require('./routes/rankXRoutes');
 const rsatRoutes = require('./routes/rsatRoutes');
 const examRoutes = require('./routes/examRoutes');
 const questionRoutes = require('./routes/questionRoutes');
-const paymentRoutes = require('./routes/paymentRoutes');
 const cashfreeRoutes = require('./routes/cashfreeRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const cmsRoutes = require('./routes/cmsRoutes');
@@ -59,7 +58,6 @@ app.use('/api/rankx', rankXRoutes);
 app.use('/api/rsat', rsatRoutes);
 app.use('/api/exam', examRoutes);
 app.use('/api/questions', questionRoutes);
-app.use('/api/payments', paymentRoutes);
 app.use('/api/payments/cashfree', cashfreeRoutes);
 app.use('/api/fees', feeRoutes);
 

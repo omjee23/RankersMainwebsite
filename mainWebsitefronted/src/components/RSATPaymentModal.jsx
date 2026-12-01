@@ -349,9 +349,13 @@ export default function RSATPaymentModal({
       const orderRes = await api.createCashfreeOrder({
         amount: rsatFeeAmount,
         currency: 'INR',
-        studentName,
-        mobile: studentMobile,
-        email: studentEmail,
+        studentId: user?.id || null,
+        orderNote: `RSAT 2026-27 Fee - ${studentName}`,
+        customerDetails: {
+          name: studentName,
+          phone: studentMobile,
+          email: studentEmail
+        },
         purpose: 'RSAT_EXAM_FEE',
         customerNotes: {
           stream: form.stream,
@@ -360,42 +364,52 @@ export default function RSATPaymentModal({
         }
       });
 
-      const paymentSessionId = orderRes.paymentSessionId || orderRes.payment_session_id;
-      const orderId = orderRes.orderId || orderRes.order_id;
+      const orderData = orderRes.data || orderRes;
+      const paymentSessionId = orderData.paymentSessionId || orderData.payment_session_id;
+      const orderId = orderData.orderId || orderData.order_id;
+      const cfEnv = orderData.environment;
 
-      if (!paymentSessionId) {
+      if (!orderRes.success || !paymentSessionId) {
         throw new Error(orderRes.message || 'Failed to initialize Cashfree payment session');
       }
 
       // 2. Open Cashfree Checkout Modal
       const checkoutResult = await openCashfreeCheckout({
         paymentSessionId,
-        redirectTarget: '_modal',
-        returnUrl: `${window.location.origin}/payment-status?order_id={order_id}`
+        environment: cfEnv,
+        returnUrl: `${window.location.origin}/?cf_order_id=${orderId}`
       });
 
       if (!checkoutResult || checkoutResult.cancelled) {
         setLoading(false);
         return;
       }
+      if (!checkoutResult.success) {
+        throw new Error(checkoutResult.error?.message || 'Cashfree payment was not completed');
+      }
 
       // 3. Verify Cashfree Payment
       const verifyRes = await api.verifyCashfreePayment({
-        orderId,
+        order_id: orderId,
         paymentSessionId,
         orderAmount: rsatFeeAmount
       });
+
+      if (!verifyRes || !verifyRes.success) {
+        throw new Error(verifyRes?.message || 'Payment verification failed');
+      }
 
       // 4. Register RSAT
       const res = await api.registerRSAT({
         fullName: studentName,
         mobile: studentMobile,
+        email: studentEmail,
         stream: form.stream,
         targetClass: form.targetClass,
         schoolName: form.schoolName,
         preferredCentre: form.preferredCentre,
         paymentMode: 'CASHFREE',
-        transactionId: verifyRes.data?.paymentId || orderId,
+        transactionId: verifyRes.data?.cf_payment_id || orderId,
         orderId: orderId,
         gateway: 'CASHFREE'
       });
@@ -413,7 +427,7 @@ export default function RSATPaymentModal({
           rollNumber: rollNumber,
           studentName: studentName,
           feePaid: rsatFeeAmount,
-          transactionId: verifyRes.data?.paymentId || orderId,
+          transactionId: verifyRes.data?.cf_payment_id || orderId,
           orderId: orderId,
           gateway: 'CASHFREE',
           examId: res.data.examId || 'test-rsat-scholarship'
@@ -1481,7 +1495,7 @@ export default function RSATPaymentModal({
 
                     <div>
                       <h4 className="font-black text-base text-brand-navy">
-                        Start Exam Right Now (तुरंत दें)
+                        Start Exam Right Now
                       </h4>
                       <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                         Appear immediately for the 45-minute CBT exam hall on this device. Instant evaluation and scholarship certificate.
@@ -1532,7 +1546,7 @@ export default function RSATPaymentModal({
 
                     <div>
                       <h4 className="font-black text-base text-brand-navy">
-                        Schedule Exam for Later (समय सेट करें)
+                        Schedule Exam for Later
                       </h4>
                       <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                         Select a date &amp; slot. You will see a live countdown timer and notification alert on your RSAT Student Dashboard.

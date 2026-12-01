@@ -1,9 +1,21 @@
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? '/api' : 'http://localhost:5002/api');
 
-function getAuthHeaders() {
-  const token = localStorage.getItem('rp_student_token') ||
-                localStorage.getItem('rp_rsat_token') ||
-                localStorage.getItem('rp_rankx_token');
+function getAuthHeaders(scope = null) {
+  const path = typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '';
+  let token = null;
+  if (scope === 'RSAT' || (!scope && path.includes('rsat'))) {
+    token = localStorage.getItem('rp_rsat_token') ||
+            localStorage.getItem('rp_student_token') ||
+            localStorage.getItem('rp_rankx_token');
+  } else if (scope === 'RANKEX' || (!scope && (path.includes('rankx') || path.includes('rankex')))) {
+    token = localStorage.getItem('rp_rankx_token') ||
+            localStorage.getItem('rp_student_token') ||
+            localStorage.getItem('rp_rsat_token');
+  } else {
+    token = localStorage.getItem('rp_student_token') ||
+            localStorage.getItem('rp_rsat_token') ||
+            localStorage.getItem('rp_rankx_token');
+  }
   return {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -155,6 +167,20 @@ export const api = {
     }
   },
 
+  // Website Contact / Callback Enquiry
+  async submitEnquiry(payload) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/cms/enquiry`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error submitting enquiry' };
+    }
+  },
+
   // CMS
   async getCMSContent() {
     try {
@@ -230,7 +256,7 @@ export const api = {
   async getMyRankX() {
     try {
       const res = await fetch(`${API_BASE_URL}/rankx/my-registration`, {
-        headers: getAuthHeaders()
+        headers: getAuthHeaders('RANKEX')
       });
       return await res.json();
     } catch (err) {
@@ -733,7 +759,7 @@ export const api = {
   async getMyRSAT() {
     try {
       const res = await fetch(`${API_BASE_URL}/rsat/my-status`, {
-        headers: getAuthHeaders()
+        headers: getAuthHeaders('RSAT')
       });
       return await res.json();
     } catch (err) {
@@ -745,7 +771,7 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE_URL}/rsat/schedule-slot`, {
         method: 'POST',
-        headers: getAuthHeaders(),
+        headers: getAuthHeaders('RSAT'),
         body: JSON.stringify(payload)
       });
       return await res.json();
@@ -881,7 +907,7 @@ export const api = {
             targetStream: 'NEET',
             batch: 'Alumni • NEET 2-Year Classroom',
             rating: 5,
-            quote: 'The mentorship I received from Rankers Path faculty laid the foundation of my medical journey. The rigorous Sunday test series and revision capsules gave me the calm temperament on exam day.',
+            quote: 'The mentorship I received from RankersPath faculty laid the foundation of my medical journey. The rigorous Sunday test series and revision capsules gave me the calm temperament on exam day.',
             featured: true,
             active: true
           }

@@ -25,7 +25,7 @@ class ErrorBoundary extends React.Component {
             <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto text-2xl font-black">
               ⚠️
             </div>
-            <h2 className="text-xl font-black text-slate-900">Rankers Path — Website Reload Required</h2>
+            <h2 className="text-xl font-black text-slate-900">RankersPath — Website Reload Required</h2>
             <p className="text-xs text-slate-600 leading-relaxed">
               {this.state.error?.message || 'A temporary browser cache conflict occurred.'}
             </p>

@@ -2,6 +2,7 @@ const { collections } = require('../config/db');
 const { generateAdmitCardQR } = require('../services/qrCodeService');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 const { JWT_SECRET } = require('../middlewares/authMiddleware');
 
 /**
@@ -84,13 +85,9 @@ async function registerRankX(req, res, next) {
       };
     }
 
-    // Check if already registered
-    let registration = collections.rankXRegistrations.findOne({
-      $or: [
-        { studentId },
-        { mobile: studentMobile }
-      ]
-    });
+    // Check if already registered (without Mongoose $or)
+    let registration = collections.rankXRegistrations.findOne({ studentId }) ||
+                       collections.rankXRegistrations.findOne({ mobile: studentMobile });
 
     const isOnline = examMode.toUpperCase() === 'ONLINE';
 
@@ -206,35 +203,38 @@ async function studentRankXLogin(req, res, next) {
       return errorResponse(res, 'Email/Mobile and password are required', 400);
     }
 
-    const cleanInput = email.trim().toLowerCase();
-    const cleanMobile = email.trim().replace(/\D/g, '');
+    const cleanInput = String(email).trim().toLowerCase();
+    const cleanMobile = String(email).trim().replace(/\D/g, '').slice(-10);
 
     let user = collections.users.findOne({ email: cleanInput });
-    if (!user && cleanMobile.length >= 10) {
+    if (!user && cleanMobile.length === 10) {
       user = collections.users.findOne({ mobile: cleanMobile });
     }
-
-    // Demo/testing fallback: if user doesn't exist, create an aspirant record
     if (!user) {
-      user = collections.users.create({
-        fullName: cleanInput.split('@')[0] || 'RANKEX Aspirant',
-        email: cleanInput.includes('@') ? cleanInput : `${cleanMobile || Date.now()}@student.rankerspath.in`,
-        mobile: cleanMobile.length >= 10 ? cleanMobile : '9826222222',
-        role: 'student',
-        originExam: 'RANKEX',
-        targetStream: 'IIT-JEE',
-        targetClass: 'Class 11'
-      });
+      user = collections.users.find().find(u => u.studentId && u.studentId.toLowerCase() === cleanInput);
+    }
+
+    if (!user) {
+      return errorResponse(res, 'No RANKEX account found with this email or mobile. Please sign up first.', 401);
+    }
+
+    let isMatch = false;
+    if (user.password) {
+      if (user.password.startsWith('$2a$') || user.password.startsWith('$2b$')) {
+        isMatch = await bcrypt.compare(password, user.password);
+      } else {
+        isMatch = (user.password === password);
+      }
+    }
+
+    if (!isMatch) {
+      return errorResponse(res, 'Invalid password. Please check your password or sign up.', 401);
     }
 
     // Find RankX registration for this user
-    let registration = collections.rankXRegistrations.findOne({
-      $or: [
-        { studentId: user.id },
-        { mobile: user.mobile },
-        { email: user.email }
-      ]
-    });
+    let registration = collections.rankXRegistrations.findOne({ studentId: user.id }) ||
+                       (user.mobile ? collections.rankXRegistrations.findOne({ mobile: user.mobile }) : null) ||
+                       (user.email ? collections.rankXRegistrations.findOne({ email: user.email }) : null);
 
     const token = jwt.sign(
       {
@@ -268,25 +268,34 @@ async function studentRankXSignup(req, res, next) {
   try {
     const { fullName, email, mobile, password, targetClass = '11th', stream = 'IIT_JEE' } = req.body;
 
-    if (!fullName || !mobile || mobile.length < 10) {
+    if (!fullName || !mobile || String(mobile).replace(/\D/g, '').length < 10) {
       return errorResponse(res, 'Full name and a valid 10-digit mobile number are required', 400);
     }
 
-    const cleanMobile = mobile.replace(/\D/g, '');
+    if (!password || String(password).length < 6) {
+      return errorResponse(res, 'Password must be at least 6 characters long', 400);
+    }
+
+    const cleanMobile = String(mobile).replace(/\D/g, '').slice(-10);
     const cleanEmail = (email || `${cleanMobile}@student.rankerspath.in`).trim().toLowerCase();
 
-    let user = collections.users.findOne({ mobile: cleanMobile }) || collections.users.findOne({ email: cleanEmail });
-    if (!user) {
-      user = collections.users.create({
-        fullName: fullName.trim(),
-        email: cleanEmail,
-        mobile: cleanMobile,
-        role: 'student',
-        originExam: 'RANKEX',
-        targetClass,
-        targetStream: stream
-      });
+    const existing = collections.users.findOne({ email: cleanEmail }) || collections.users.findOne({ mobile: cleanMobile });
+    if (existing) {
+      return errorResponse(res, 'An account already exists with this email or mobile. Please sign in instead.', 409);
     }
+
+    const hashedPassword = await bcrypt.hash(String(password), 10);
+    const user = collections.users.create({
+      fullName: fullName.trim(),
+      email: cleanEmail,
+      mobile: cleanMobile,
+      password: hashedPassword,
+      role: 'student',
+      originExam: 'RANKEX',
+      targetClass,
+      targetStream: stream,
+      signupAt: new Date().toISOString()
+    });
 
     const token = jwt.sign(
       {
@@ -513,10 +522,14 @@ async function getRankXCommandCenterData(req, res, next) {
       const hasScheduled = !!(reg.examDate || reg.examTiming);
       const hasAttempted = !!submission;
       const score = submission ? (submission.score !== undefined ? submission.score : 0) : (reg.score !== undefined ? reg.score : null);
-      const totalMarks = submission ? (submission.totalMarks || 160) : 160;
-      const accuracy = submission ? (submission.accuracyPercentage || 0) : null;
+      const totalMarks = submission ? (submission.maxMarks || submission.totalMarks || 160) : (reg.maxMarks || 160);
+      const attemptedQs = submission ? ((submission.correctCount || 0) + (submission.incorrectCount || 0)) : 0;
+      const accuracy = submission
+        ? (submission.accuracyPercentage ?? (attemptedQs > 0 ? Math.round(((submission.correctCount || 0) / attemptedQs) * 100) : 0))
+        : null;
+      const pct = submission ? (submission.percentage ?? submission.scorePercentage ?? 0) : (reg.percentage || 0);
       const scholarship = submission?.scholarshipPercent || reg.scholarshipPercent || 0;
-      const hasPassed = (scholarship >= 25) || (submission && submission.scorePercentage >= 40) || (reg.scholarshipPercent && reg.scholarshipPercent >= 25);
+      const hasPassed = (scholarship >= 25) || (pct >= 40) || (reg.scholarshipPercent && reg.scholarshipPercent >= 25);
       const isEnrolled = !!(admission && admission.status === 'APPROVED');
 
       if (isPaid || hasScheduled) paidOrScheduledCount++;
@@ -692,6 +705,19 @@ async function createRankXPaper(req, res, next) {
       patternType: 'SCHOLARSHIP_RANKEX',
       createdAt: new Date().toISOString()
     });
+
+    // Clone base RANKEX questions so candidates can immediately attempt the new paper
+    const baseQuestions = collections.questions.find({ testId: 'test-rankex-2027-class11' });
+    if (baseQuestions && baseQuestions.length > 0) {
+      baseQuestions.forEach((q, idx) => {
+        collections.questions.create({
+          ...q,
+          id: `q-rankex-${paperId}-${idx + 1}`,
+          testId: paperId,
+          examType: 'RANKEX'
+        });
+      });
+    }
 
     return successResponse(res, 'New RANKEX Exam Paper created successfully', newPaper, 201);
   } catch (err) {

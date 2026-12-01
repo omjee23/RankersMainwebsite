@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { MapPin, Phone, Mail, MessageCircle, Send, CheckCircle2 } from 'lucide-react';
+import { MapPin, Phone, Mail, MessageCircle, Send, CheckCircle2, AlertCircle } from 'lucide-react';
+import { api } from '../services/api';
 
 const InstagramIcon = ({ className = "w-5 h-5" }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -9,7 +10,12 @@ const InstagramIcon = ({ className = "w-5 h-5" }) => (
   </svg>
 );
 
-export default function ContactAndEnquiry() {
+export default function ContactAndEnquiry({ cmsContent }) {
+  const helplinePrimary = cmsContent?.helplinePhone || '9131435511';
+  const helplineSecondary = cmsContent?.secondaryPhone || '7974546310';
+  const whatsappNum = String(cmsContent?.whatsappNumber || '919131435511').replace(/\D/g, '');
+  const campusEmail = cmsContent?.email || 'info@rankerspath.in';
+  const campusAddress = cmsContent?.address || 'HQ City Walk, Block A, 129, Scheme No. 54, Near Satya Sai Square, Vijay Nagar, Indore - 452010, Madhya Pradesh';
   const [formState, setFormState] = useState({
     name: '',
     mobile: '',
@@ -19,18 +25,28 @@ export default function ContactAndEnquiry() {
   });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (formState.honeypot) return; // bot detected
     if (!formState.name || !formState.mobile) return;
 
+    setErrorMsg('');
     setLoading(true);
-    // Simulate submission
-    setTimeout(() => {
-      setLoading(false);
+    const res = await api.submitEnquiry({
+      name: formState.name,
+      mobile: formState.mobile,
+      targetStream: formState.targetStream,
+      message: formState.message
+    });
+    setLoading(false);
+
+    if (res.success) {
       setSubmitted(true);
-    }, 600);
+    } else {
+      setErrorMsg(res.message || 'Could not submit your callback request. Please call +91-9131435511.');
+    }
   };
 
   return (
@@ -50,12 +66,12 @@ export default function ContactAndEnquiry() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 items-start">
           
           {/* Left Column: Campus Information */}
           <div className="lg:col-span-5 space-y-6">
-            <div className="bg-[#0B1B3D] text-white rounded-3xl p-8 shadow-xl border border-brand-yellow/30 space-y-6">
-              <h3 className="text-2xl font-extrabold text-brand-yellow">Headquarters &amp; Main Branch</h3>
+            <div className="bg-[#0B1B3D] text-white rounded-3xl p-5 sm:p-8 shadow-xl border border-brand-yellow/30 space-y-5 sm:space-y-6">
+              <h3 className="text-xl sm:text-2xl font-extrabold text-brand-yellow">Headquarters &amp; Main Branch</h3>
               
               <div className="flex items-start gap-4">
                 <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center flex-shrink-0 text-brand-yellow">
@@ -64,7 +80,7 @@ export default function ContactAndEnquiry() {
                 <div>
                   <h4 className="text-xs uppercase font-extrabold text-slate-300 tracking-wider">Address</h4>
                   <p className="text-sm text-slate-100 font-medium mt-0.5 leading-relaxed">
-                    HQ City Walk, Block A, 129, Scheme No. 54, Near Satya Sai Square, Vijay Nagar, Indore - 452010, Madhya Pradesh
+                    {campusAddress}
                   </p>
                 </div>
               </div>
@@ -76,8 +92,8 @@ export default function ContactAndEnquiry() {
                 <div>
                   <h4 className="text-xs uppercase font-extrabold text-slate-300 tracking-wider">Phone Lines</h4>
                   <p className="text-sm text-slate-100 font-medium mt-0.5">
-                    <a href="tel:+919131435511" className="hover:text-brand-yellow transition">9131435511</a> &nbsp;/&nbsp; 
-                    <a href="tel:+917974546310" className="hover:text-brand-yellow transition">7974546310</a>
+                    <a href={`tel:+91${helplinePrimary.replace(/\D/g, '').slice(-10)}`} className="hover:text-brand-yellow transition">{helplinePrimary}</a> &nbsp;/&nbsp; 
+                    <a href={`tel:+91${helplineSecondary.replace(/\D/g, '').slice(-10)}`} className="hover:text-brand-yellow transition">{helplineSecondary}</a>
                   </p>
                 </div>
               </div>
@@ -89,7 +105,7 @@ export default function ContactAndEnquiry() {
                 <div>
                   <h4 className="text-xs uppercase font-extrabold text-slate-300 tracking-wider">Email Inquiry</h4>
                   <p className="text-sm text-slate-100 font-medium mt-0.5">
-                    <a href="mailto:info@rankerspath.in" className="hover:text-brand-yellow transition">info@rankerspath.in</a>
+                    <a href={`mailto:${campusEmail}`} className="hover:text-brand-yellow transition">{campusEmail}</a>
                   </p>
                 </div>
               </div>
@@ -113,7 +129,7 @@ export default function ContactAndEnquiry() {
 
               <div className="pt-2 border-t border-white/10">
                 <a
-                  href="https://wa.me/919131435511?text=Hi%2C%20I%27d%20like%20to%20know%20more%20about%20admissions%20at%20Rankers%20Path."
+                  href={`https://wa.me/${whatsappNum}?text=${encodeURIComponent("Hi, I'd like to know more about admissions at RankersPath.")}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full py-3 px-4 bg-[#25D366] hover:bg-[#20ba59] text-white rounded-xl font-bold text-sm shadow-md transition flex items-center justify-center gap-2"
@@ -126,8 +142,8 @@ export default function ContactAndEnquiry() {
           </div>
 
           {/* Right Column: Send an Enquiry Card */}
-          <div className="lg:col-span-7 bg-[#F8FAFC] rounded-3xl p-8 sm:p-10 border border-slate-200 shadow-sm">
-            <h3 className="text-2xl font-extrabold text-slate-900">Request a Callback / Counseling</h3>
+          <div className="lg:col-span-7 bg-[#F8FAFC] rounded-3xl p-5 sm:p-8 lg:p-10 border border-slate-200 shadow-sm">
+            <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900">Request a Callback / Counseling</h3>
             <p className="text-slate-600 text-sm mt-1">
               Leave your details below and our senior academic counselor will call you back within 15 minutes.
             </p>
@@ -148,6 +164,12 @@ export default function ContactAndEnquiry() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+                {errorMsg && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
@@ -235,9 +257,9 @@ export default function ContactAndEnquiry() {
         </div>
 
         {/* Embedded Google Map */}
-        <div className="mt-16 rounded-3xl overflow-hidden shadow-lg border border-slate-200 h-80 sm:h-96 w-full">
+        <div className="mt-10 sm:mt-16 rounded-3xl overflow-hidden shadow-lg border border-slate-200 h-64 sm:h-80 lg:h-96 w-full">
           <iframe
-            title="Rankers Path Vijay Nagar Indore Location"
+            title="RankersPath Vijay Nagar Indore Location"
             src="https://www.google.com/maps?q=HQ+City+Walk+Block+A+129+Scheme+No+54+Near+Satya+Sai+Square+Vijay+Nagar+Indore+452010+Madhya+Pradesh&output=embed"
             width="100%"
             height="100%"

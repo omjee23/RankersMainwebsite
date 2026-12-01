@@ -1,23 +1,49 @@
 import React from 'react';
 
-export default function RankersPathLogo({ className = "" }) {
+/**
+ * Official RankersPath Header & Brand Logo Component
+ * (Renders the authentic RANKERSPATH swoosh logo)
+ */
+export default function RankersPathLogo({ className = "h-9 sm:h-11 w-auto", alt = "RankersPath" }) {
   return (
-    <div className={`flex items-center gap-2.5 sm:gap-3.5 select-none ${className}`}>
+    <span className="inline-flex flex-col items-stretch">
       <img
-        src="/assets/web/logo.png"
-        alt="Rankers Path Logo"
-        className="h-10 sm:h-12 w-auto object-contain transition group-hover:scale-105"
+        src="/assets/web/header-logo.png"
+        alt={alt}
+        className={`object-contain select-none transition group-hover:scale-[1.02] ${className}`}
+        draggable="false"
       />
-      <div className="flex flex-col justify-center text-left">
-        <div className="flex items-center leading-none">
-          <span className="text-xl sm:text-2xl font-black italic tracking-wide text-brand-navy font-sans">
-            RANKERS<span className="text-[#009FE3]">PATH</span>
-          </span>
-        </div>
-        <span className="text-[10px] sm:text-[11px] font-extrabold text-slate-600 italic tracking-wider mt-0.5">
-          Safalta Ka Sankalp
-        </span>
-      </div>
-    </div>
+      <span className="block h-[3px] w-full bg-[#E11D24] rounded-full mt-1" aria-hidden="true" />
+    </span>
+  );
+}
+
+/**
+ * Official Standalone "RANKERSPATH" Brand Logo
+ */
+export function RankersPathBrandLogo({ className = "h-6 w-auto", alt = "RankersPath" }) {
+  return (
+    <img
+      src="/assets/web/header-logo.png"
+      alt={alt}
+      className={`object-contain select-none inline-block ${className}`}
+      draggable="false"
+    />
+  );
+}
+
+/**
+ * Branded RankersPath Styled Typography Component
+ */
+export function RankersPathBrandText({ className = "", suffix = "" }) {
+  return (
+    <span
+      className={`font-black italic uppercase tracking-wider inline-flex items-baseline select-none ${className}`}
+      style={{
+        color: '#C0121A'
+      }}
+    >
+      RANKERSPATH{suffix && <span className="ml-1.5 not-italic font-bold text-slate-800">{suffix}</span>}
+    </span>
   );
 }

@@ -4,7 +4,7 @@ import { API_BASE_URL } from '../services/api';
 
 const DEFAULT_GALLERY_IMAGES = [
   { id: 'def-1', src: '/assets/web/gallery-1.jpg', title: 'Classroom Session in Progress', tag: 'Classroom' },
-  { id: 'def-2', src: '/assets/web/gallery-2.jpg', title: 'Students at Rankers Path Study Hall', tag: 'Campus' },
+  { id: 'def-2', src: '/assets/web/gallery-2.jpg', title: 'Students at RankersPath Study Hall', tag: 'Campus' },
   { id: 'def-3', src: '/assets/web/gallery-3.jpg', title: 'Dedicated Doubt Solving Hour', tag: 'Mentorship' },
   { id: 'def-4', src: '/assets/web/gallery-4.jpg', title: 'Student Felicitation & Result Celebration', tag: 'Celebration' },
   { id: 'def-5', src: '/assets/web/gallery-5.jpg', title: 'Interactive Science Concept Demonstration', tag: 'Classroom' },
@@ -58,7 +58,7 @@ export default function GallerySection() {
             <ImageIcon className="w-4 h-4 text-brand-yellowDark" /> Campus Life &amp; Celebrations
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            Life at Rankers Path
+            Life at RankersPath
           </h2>
           <p className="mt-3 text-base sm:text-lg text-slate-600">
             Real classroom energy, student celebrations, and personalized mentorship in action at our Vijay Nagar campus.
@@ -92,7 +92,7 @@ export default function GallerySection() {
             >
               <img
                 src={img.src}
-                alt={img.title ? `${img.title} — Rankers Path Indore Campus Gallery` : 'Rankers Path Vijay Nagar Indore Campus Photo'}
+                alt={img.title ? `${img.title} — RankersPath Indore Campus Gallery` : 'RankersPath Vijay Nagar Indore Campus Photo'}
                 loading="lazy"
                 onError={(e) => {
                   e.target.onerror = null;
@@ -101,15 +101,15 @@ export default function GallerySection() {
                 className="w-full h-full object-cover group-hover:scale-110 transition duration-500"
               />
               
-              {/* Hover Overlay */}
-              <div className="absolute inset-0 bg-gradient-to-t from-brand-navy/90 via-brand-navy/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 text-white">
-                <span className="text-[10px] uppercase font-bold text-brand-yellow tracking-wider">
+              {/* Caption Overlay (always visible on mobile/touch, hover reveal on desktop) */}
+              <div className="absolute inset-0 bg-gradient-to-t from-brand-navy/90 via-brand-navy/25 to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-2.5 sm:p-4 text-white">
+                <span className="text-[9px] sm:text-[10px] uppercase font-bold text-brand-yellow tracking-wider">
                   {img.tag}
                 </span>
-                <p className="text-xs font-bold line-clamp-1 mt-0.5">
+                <p className="text-[11px] sm:text-xs font-bold line-clamp-1 mt-0.5">
                   {img.title}
                 </p>
-                <div className="absolute top-3 right-3 p-1.5 rounded-full bg-white/20 backdrop-blur-md">
+                <div className="hidden sm:flex absolute top-3 right-3 p-1.5 rounded-full bg-white/20 backdrop-blur-md">
                   <ZoomIn className="w-4 h-4 text-white" />
                 </div>
               </div>
@@ -138,12 +138,12 @@ export default function GallerySection() {
             </button>
             <img
               src={selectedImg.src}
-              alt={selectedImg.title ? `${selectedImg.title} — Rankers Path Indore` : 'Rankers Path Indore Campus Moment'}
+              alt={selectedImg.title ? `${selectedImg.title} — RankersPath Indore` : 'RankersPath Indore Campus Moment'}
               onError={(e) => {
                 e.target.onerror = null;
                 e.target.src = '/assets/web/gallery-1.jpg';
               }}
-              className="w-full max-h-[75vh] object-contain bg-black"
+              className="w-full max-h-[70dvh] object-contain bg-black"
             />
             <div className="p-5 bg-slate-900 text-white flex items-center justify-between">
               <div>
@@ -152,7 +152,7 @@ export default function GallerySection() {
                 </span>
                 <h4 className="text-base font-bold mt-1 text-slate-100">{selectedImg.title}</h4>
               </div>
-              <span className="text-xs text-slate-400">Rankers Path, Indore</span>
+              <span className="text-xs text-slate-400">RankersPath, Indore</span>
             </div>
           </div>
         </div>

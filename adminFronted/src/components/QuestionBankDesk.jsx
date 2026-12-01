@@ -1,15 +1,62 @@
 import React, { useState } from 'react';
-import { Plus, Target, Hash, CheckCircle2, Filter, Sparkles, BookOpen } from 'lucide-react';
+import { Plus, Target, Hash, CheckCircle2, Filter, Sparkles, BookOpen, UploadCloud, Download } from 'lucide-react';
+import { adminApi } from '../services/adminApi';
 
 export default function QuestionBankDesk({
   questions = [],
   newQuestion,
   setNewQuestion,
-  handleAddQuestion
+  handleAddQuestion,
+  onQuestionsUploaded
 }) {
   const [streamFilter, setStreamFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [csvFile, setCsvFile] = useState(null);
+  const [bulkUploading, setBulkUploading] = useState(false);
+  const [bulkResult, setBulkResult] = useState(null);
+
+  const handleDownloadSampleCsv = () => {
+    const sample = [
+      'questionText,optionA,optionB,optionC,optionD,correctOption,subject,topic,explanation,classLevel,stream',
+      '"What is the SI unit of Force?","Newton","Joule","Watt","Pascal","0","Physics","Laws of Motion","Force = mass x acceleration (kg m/s^2 = Newton)","Class 11","JEE"',
+      '"Which organelle is known as the powerhouse of the cell?","Ribosome","Mitochondria","Golgi body","Lysosome","1","Biology","Cell Structure","ATP synthesis happens in mitochondria","Class 11","NEET"'
+    ].join('\n');
+    const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'rankers_questions_template.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleBulkCsvSubmit = async (e) => {
+    e.preventDefault();
+    if (!csvFile) {
+      setBulkResult({ type: 'error', text: 'Please select a .csv file first.' });
+      return;
+    }
+    setBulkUploading(true);
+    setBulkResult(null);
+    const res = await adminApi.bulkUploadQuestions(csvFile);
+    setBulkUploading(false);
+    if (res?.success) {
+      setBulkResult({
+        type: 'success',
+        text: `Imported ${res.data?.insertedCount ?? 0} questions into Question Bank!`
+      });
+      setCsvFile(null);
+      if (onQuestionsUploaded) {
+        await onQuestionsUploaded();
+      }
+    } else {
+      setBulkResult({
+        type: 'error',
+        text: res?.message || 'Bulk CSV upload failed. Check headers and file format.'
+      });
+    }
+  };
 
   // Filtered Questions
   const filteredQuestions = questions.filter(q => {
@@ -30,6 +77,59 @@ export default function QuestionBankDesk({
 
   return (
     <div className="mt-8 space-y-8 animate-in fade-in">
+      {/* Bulk Upload CSV Card */}
+      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-lg space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base sm:text-lg font-extrabold flex items-center gap-2">
+              <UploadCloud className="w-5 h-5 text-brand-yellow" />
+              <span>Bulk Import Questions via CSV</span>
+            </h3>
+            <p className="text-xs text-slate-300 mt-1">
+              Upload multiple MCQs at once using CSV columns:{' '}
+              <code className="text-brand-yellow">questionText, optionA, optionB, optionC, optionD, correctOption, subject, topic</code>.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleDownloadSampleCsv}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white border border-white/15 transition cursor-pointer self-start sm:self-auto"
+          >
+            <Download className="w-3.5 h-3.5 text-brand-yellow" />
+            <span>Download Sample CSV</span>
+          </button>
+        </div>
+
+        <form onSubmit={handleBulkCsvSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
+            className="flex-1 text-xs text-slate-200 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-brand-yellow file:text-brand-navy hover:file:bg-amber-400 bg-white/5 border border-white/15 rounded-xl px-3 py-2 cursor-pointer"
+          />
+          <button
+            type="submit"
+            disabled={bulkUploading || !csvFile}
+            className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <UploadCloud className="w-4 h-4" />
+            <span>{bulkUploading ? 'Importing...' : 'Upload CSV Bank'}</span>
+          </button>
+        </form>
+
+        {bulkResult && (
+          <div
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold ${
+              bulkResult.type === 'success'
+                ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
+                : 'bg-red-500/20 text-red-200 border border-red-400/30'
+            }`}
+          >
+            {bulkResult.text}
+          </div>
+        )}
+      </div>
+
       {/* Add New Question Form */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

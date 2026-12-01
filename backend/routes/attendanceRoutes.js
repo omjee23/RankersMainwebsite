@@ -2,7 +2,10 @@ const express = require('express');
 const router = express.Router();
 const { collections } = require('../config/db');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
-const { optionalAuthMiddleware } = require('../middlewares/authMiddleware');
+const { optionalAuthMiddleware, authMiddleware } = require('../middlewares/authMiddleware');
+const { roleMiddleware } = require('../middlewares/roleMiddleware');
+
+const adminOnly = [authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher'])];
 
 /**
  * Biometric Machine Push / Webhook Receiver
@@ -104,7 +107,7 @@ router.post('/biometric-punch', (req, res) => {
 
     // Generate WhatsApp Parent notification format
     const whatsappParentAlert = `https://wa.me/91${studentMobile}?text=${encodeURIComponent(
-      `Dear Parent, your ward ${studentName} has punched IN at Rankers Path (Vijay Nagar Centre) at ${timeFormatted} on ${punchDateStr}. Have a great learning session!`
+      `Dear Parent, your ward ${studentName} has punched IN at RankersPath (Vijay Nagar Centre) at ${timeFormatted} on ${punchDateStr}. Have a great learning session!`
     )}`;
 
     return successResponse(res, `Biometric attendance recorded for ${studentName}`, {
@@ -124,7 +127,7 @@ router.post('/biometric-punch', (req, res) => {
  * Get Today's Classroom Attendance Overview
  * GET /api/attendance/today
  */
-router.get('/today', (req, res) => {
+router.get('/today', ...adminOnly, (req, res) => {
   try {
     const todayStr = new Date().toISOString().split('T')[0];
     const users = collections.users.find({ role: 'student' });
@@ -152,7 +155,7 @@ router.get('/today', (req, res) => {
           date: todayStr,
           whatsappAbsentAlert: student.mobile
             ? `https://wa.me/91${student.mobile}?text=${encodeURIComponent(
-                `🚨 Rankers Path Centre Alert: Dear Parent, your ward ${student.fullName} has NOT punched in for today's classroom lectures at Vijay Nagar Centre (${todayStr}). Please contact 9131435511 for queries.`
+                `🚨 RankersPath Centre Alert: Dear Parent, your ward ${student.fullName} has NOT punched in for today's classroom lectures at Vijay Nagar Centre (${todayStr}). Please contact 9131435511 for queries.`
               )}`
             : null
         });
@@ -187,7 +190,7 @@ router.get('/today', (req, res) => {
  * Get Filtered Attendance Logs
  * GET /api/attendance/logs
  */
-router.get('/logs', (req, res) => {
+router.get('/logs', ...adminOnly, (req, res) => {
   try {
     const { date, batch, status, search } = req.query;
     let records = collections.attendance.find();
@@ -220,7 +223,7 @@ router.get('/logs', (req, res) => {
  * Manual Attendance Mark / Correction by Faculty / Admin
  * POST /api/attendance/manual-mark
  */
-router.post('/manual-mark', (req, res) => {
+router.post('/manual-mark', ...adminOnly, (req, res) => {
   try {
     const { studentId, studentName, mobile, batchTier, status = 'PRESENT', date, remark } = req.body;
     const targetDate = date || new Date().toISOString().split('T')[0];
@@ -286,7 +289,7 @@ router.get('/student/:studentId', (req, res) => {
  * Director Monthly Attendance Sheet CSV Export
  * GET /api/attendance/export-csv
  */
-router.get('/export-csv', (req, res) => {
+router.get('/export-csv', ...adminOnly, (req, res) => {
   try {
     const logs = collections.attendance.find();
     let csv = 'Date,Student_ID,Student_Name,Mobile,Batch_Tier,In_Time,Out_Time,Status,Punch_Source,Location\n';

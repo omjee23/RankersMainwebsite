@@ -1,15 +1,25 @@
 import React from 'react';
-import { MessageCircle, Phone, MapPin } from 'lucide-react';
+import { Phone, Mail, MapPin, Clock, MessageCircle, ExternalLink } from 'lucide-react';
 
-const InstagramIcon = ({ className = "w-4 h-4" }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect width="20" height="20" x="2" y="2" rx="5" ry="5"/>
-    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
-    <line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>
+const InstagramIcon = ({ className = 'w-4 h-4' }) => (
+  <svg
+    className={className}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+    <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
   </svg>
 );
 
 export default function Footer({
+  cmsContent,
   onOpenRankX,
   onOpenRSAT,
   onOpenRefundPolicy,
@@ -17,246 +27,234 @@ export default function Footer({
   onOpenCoursePage,
   onOpenCashfreePortal,
   onOpenAbout,
-  onOpenTeam
+  onOpenTeam,
+  onOpenLogin,
+  onNavigateSection
 }) {
+  const currentYear = new Date().getFullYear();
+  const helplinePrimary = cmsContent?.helplinePhone || '9131435511';
+  const helplineSecondary = cmsContent?.secondaryPhone || '7974546310';
+  const primaryDigits = helplinePrimary.replace(/\D/g, '').slice(-10);
+  const secondaryDigits = helplineSecondary.replace(/\D/g, '').slice(-10);
+  const whatsappNum = String(cmsContent?.whatsappNumber || '919131435511').replace(/\D/g, '');
+  const campusEmail = cmsContent?.email || 'info@rankerspath.in';
+  const campusAddress =
+    cmsContent?.address ||
+    'HQ City Walk, Block A, 129, Scheme No. 54, Near Satya Sai Square, Vijay Nagar, Indore, M.P. - 452010';
+
+  const handleAction = (action, sectionId, e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (action) {
+      action();
+    } else if (onNavigateSection && sectionId) {
+      onNavigateSection(sectionId, e);
+    }
+  };
+
+  const programLinks = [
+    { label: 'JEE (Main + Advanced)', action: () => onOpenCoursePage?.('jee-adv') },
+    { label: 'NEET-UG (Pre-Medical)', action: () => onOpenCoursePage?.('neet-ug') },
+    { label: 'JEE (Main) Batch', action: () => onOpenCoursePage?.('jee-main') },
+    { label: 'Foundation (Class 9 & 10)', action: () => onOpenCoursePage?.('pncf') },
+    { label: 'Courses & Fee Structure', sectionId: 'courses-fee' }
+  ];
+
+  const portalLinks = [
+    { label: 'Admission Form (2026–27)', action: onOpenAdmission },
+    { label: 'RSAT Scholarship Exam', action: onOpenRSAT },
+    { label: 'RANKEX Talent Exam', action: onOpenRankX },
+    { label: 'Online Fee Portal', action: onOpenCashfreePortal },
+    { label: 'Student Login Portal', action: onOpenLogin }
+  ];
+
+  const linkClass =
+    'text-sm text-slate-400 hover:text-white transition-colors text-left py-1 inline-flex items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow rounded cursor-pointer';
+
   return (
-    <footer className="bg-[#071126] text-white pt-16 pb-12 border-t border-slate-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-slate-800">
-          
-          {/* Brand Col */}
-          <div className="lg:col-span-2 space-y-4">
-            <div className="flex items-center gap-3">
+    <footer className="bg-[#060E20] text-slate-300 border-t border-slate-800/80">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-14">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
+          {/* Brand Summary */}
+          <div className="lg:col-span-4 space-y-4">
+            <div className="bg-white px-3 py-2 rounded-xl inline-flex flex-col items-stretch shadow-sm">
               <img
-                src="/assets/web/logo.png"
-                alt="Rankers Path"
-                className="h-12 w-auto object-contain"
+                src="/assets/web/header-logo.png"
+                alt="RankersPath"
+                width="168"
+                height="25"
+                loading="lazy"
+                className="h-7 w-auto object-contain"
               />
-              <div className="flex flex-col justify-center leading-none">
-                <span className="text-xl font-black italic tracking-wide text-white font-sans">
-                  RANKERS<span className="text-[#009FE3]">PATH</span>
-                </span>
-                <span className="text-[10px] font-bold text-brand-yellow italic tracking-wider mt-1">
-                  Safalta Ka Sankalp
-                </span>
-              </div>
+              <span className="block h-[2.5px] w-full bg-[#E11D24] rounded-full mt-1" aria-hidden="true" />
             </div>
-            <p className="text-slate-400 text-sm leading-relaxed max-w-sm">
-              NEET &amp; IIT-JEE coaching institute in Vijay Nagar, Indore. 
-              Led by founding faculty with 25+ years of experience each who personally teach every single batch.
+            <p className="text-sm text-slate-400 leading-relaxed max-w-sm">
+              Dedicated NEET (Medical), IIT-JEE &amp; Foundation coaching led by senior Kota faculty in Indore.
             </p>
-            <div className="flex items-center gap-3 pt-2">
+
+            <div className="flex items-center gap-2.5 pt-1">
+              <a
+                href={`https://wa.me/${whatsappNum}?text=${encodeURIComponent(
+                  'Hello RankersPath Team, I want to enquire about admissions.'
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Message RankersPath on WhatsApp"
+                className="w-9 h-9 rounded-lg bg-white/5 hover:bg-[#25D366] text-slate-300 hover:text-white border border-white/10 transition-colors flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow"
+              >
+                <MessageCircle className="w-4 h-4" aria-hidden="true" />
+              </a>
+
+              <a
+                href={`tel:+91${primaryDigits}`}
+                aria-label={`Call helpline +91 ${primaryDigits}`}
+                className="w-9 h-9 rounded-lg bg-white/5 hover:bg-brand-yellow text-slate-300 hover:text-brand-navy border border-white/10 transition-colors flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow"
+              >
+                <Phone className="w-4 h-4" aria-hidden="true" />
+              </a>
+
               <a
                 href="https://instagram.com/rankers.path"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-9 h-9 rounded-lg bg-white/10 hover:bg-brand-yellow hover:text-brand-navy flex items-center justify-center transition"
-                aria-label="Instagram"
+                aria-label="RankersPath on Instagram"
+                className="w-9 h-9 rounded-lg bg-white/5 hover:bg-pink-600 text-slate-300 hover:text-white border border-white/10 transition-colors flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow"
               >
                 <InstagramIcon className="w-4 h-4" />
               </a>
+
               <a
-                href="https://wa.me/919131435511?text=Hi%2C%20Rankers%20Path"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-9 h-9 rounded-lg bg-white/10 hover:bg-[#25D366] hover:text-white flex items-center justify-center transition"
-                aria-label="WhatsApp"
+                href={`mailto:${campusEmail}`}
+                aria-label={`Email ${campusEmail}`}
+                className="w-9 h-9 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white border border-white/10 transition-colors flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow"
               >
-                <MessageCircle className="w-4 h-4" />
-              </a>
-              <a
-                href="tel:+919131435511"
-                className="w-9 h-9 rounded-lg bg-white/10 hover:bg-brand-yellow hover:text-brand-navy flex items-center justify-center transition"
-                aria-label="Phone"
-              >
-                <Phone className="w-4 h-4" />
+                <Mail className="w-4 h-4" aria-hidden="true" />
               </a>
             </div>
           </div>
 
-          {/* Quick Links */}
-          <div className="space-y-3">
-            <h4 className="text-xs uppercase font-extrabold tracking-wider text-brand-yellow">Explore Courses</h4>
-            <ul className="space-y-2 text-sm text-slate-400">
-              <li>
-                <a
-                  href="/courses/jee-advanced"
-                  onClick={(e) => { e.preventDefault(); onOpenCoursePage && onOpenCoursePage('jee-adv'); }}
-                  className="hover:text-white transition text-left block"
-                >
-                  JEE (Main + Advanced)
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/courses/neet-ug"
-                  onClick={(e) => { e.preventDefault(); onOpenCoursePage && onOpenCoursePage('neet-ug'); }}
-                  className="hover:text-white transition text-left block"
-                >
-                  Pre-Medical (NEET-UG)
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/courses/jee-main"
-                  onClick={(e) => { e.preventDefault(); onOpenCoursePage && onOpenCoursePage('jee-main'); }}
-                  className="hover:text-white transition text-left block"
-                >
-                  JEE (Main) Focused
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/courses/foundation"
-                  onClick={(e) => { e.preventDefault(); onOpenCoursePage && onOpenCoursePage('pncf'); }}
-                  className="hover:text-white transition text-left block"
-                >
-                  Foundation (9th &amp; 10th)
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/about"
-                  onClick={(e) => { e.preventDefault(); onOpenAbout && onOpenAbout(); }}
-                  className="hover:text-brand-yellow text-brand-yellow font-extrabold transition text-left block"
-                >
-                  About Rankers Path
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/faculty"
-                  onClick={(e) => { e.preventDefault(); onOpenTeam && onOpenTeam(); }}
-                  className="hover:text-white transition text-left block"
-                >
-                  Faculty &amp; Mentors Team
-                </a>
-              </li>
-              <li><a href="/why-us" className="hover:text-white transition block">Why Rankers Path</a></li>
-              <li><a href="/gallery" className="hover:text-white transition block">Photo Gallery</a></li>
-              <li><a href="/contact" className="hover:text-white transition block">Contact &amp; Location</a></li>
-              <li>
-                <a
-                  href="/admissions"
-                  onClick={(e) => { e.preventDefault(); onOpenAdmission && onOpenAdmission(); }}
-                  className="hover:text-brand-yellow text-brand-yellow font-bold transition text-left block"
-                >
-                  Offline / Online Admission Form
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/refund-policy"
-                  onClick={(e) => { e.preventDefault(); onOpenRefundPolicy && onOpenRefundPolicy(); }}
-                  className="hover:text-brand-yellow text-amber-300 font-semibold transition text-left block"
-                >
-                  Refund &amp; Transfer Policy
-                </a>
-              </li>
+          {/* Academic Programs */}
+          <nav aria-label="Academic Programs" className="lg:col-span-3 space-y-3.5">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-white">Programs</h2>
+            <ul className="space-y-1.5">
+              {programLinks.map((item) => (
+                <li key={item.label}>
+                  <button
+                    type="button"
+                    onClick={(e) => handleAction(item.action, item.sectionId, e)}
+                    className={linkClass}
+                  >
+                    {item.label}
+                  </button>
+                </li>
+              ))}
             </ul>
-          </div>
+          </nav>
 
-          {/* Scholarship & Exams */}
-          <div className="space-y-3">
-            <h4 className="text-xs uppercase font-extrabold tracking-wider text-brand-yellow">Exams &amp; Tests</h4>
-            <ul className="space-y-2 text-sm text-slate-400">
-              <li>
-                <a
-                  href="/rankex-portal"
-                  onClick={(e) => { e.preventDefault(); onOpenRankX && onOpenRankX(); }}
-                  className="hover:text-white transition text-left block"
-                >
-                  RANKEX 2027 Scholarship Exam
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/rsat-portal"
-                  onClick={(e) => { e.preventDefault(); onOpenRSAT && onOpenRSAT(); }}
-                  className="hover:text-white transition text-left block"
-                >
-                  RSAT Online Scholarship
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/rsat-portal"
-                  onClick={(e) => { e.preventDefault(); onOpenRSAT && onOpenRSAT(); }}
-                  className="hover:text-white transition text-left block"
-                >
-                  NEET 20-Test Mock Series
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/rsat-portal"
-                  onClick={(e) => { e.preventDefault(); onOpenRSAT && onOpenRSAT(); }}
-                  className="hover:text-white transition text-left block"
-                >
-                  IIT-JEE (Main + Advanced) CBT
-                </a>
-              </li>
-              <li>
-                <button
-                  onClick={() => onOpenCashfreePortal && onOpenCashfreePortal()}
-                  className="hover:text-amber-300 text-emerald-400 font-bold transition text-left flex items-center gap-1.5"
-                >
-                  <span>💳 Online Fee Portal (Cashfree)</span>
-                </button>
-              </li>
+          {/* Admissions & Portals */}
+          <nav aria-label="Admissions and Portals" className="lg:col-span-2 space-y-3.5">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-white">Portals</h2>
+            <ul className="space-y-1.5">
+              {portalLinks.map((item) => (
+                <li key={item.label}>
+                  <button
+                    type="button"
+                    onClick={(e) => handleAction(item.action, null, e)}
+                    className={linkClass}
+                  >
+                    {item.label}
+                  </button>
+                </li>
+              ))}
             </ul>
-          </div>
+          </nav>
 
-          {/* Contact Details */}
-          <div className="space-y-3">
-            <h4 className="text-xs uppercase font-extrabold tracking-wider text-brand-yellow">Vijay Nagar Branch</h4>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              HQ City Walk, Block A, 129, Scheme No. 54, Near Satya Sai Square, Vijay Nagar, Indore - 452010
-            </p>
-            <p className="text-xs text-slate-300 font-semibold">
-              Helpline: 9131435511 / 7974546310
-            </p>
-            <p className="text-xs text-slate-400">
-              Email: rankerspathofficial.edu@gmail.com
-            </p>
-          </div>
+          {/* Campus Contact */}
+          <div className="lg:col-span-3 space-y-3.5">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-white">Campus</h2>
+            <address className="not-italic space-y-2.5 text-sm text-slate-400">
+              <div className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-brand-yellow shrink-0 mt-1" aria-hidden="true" />
+                <span className="leading-relaxed">{campusAddress}</span>
+              </div>
 
+              <div className="flex items-center gap-2.5">
+                <Phone className="w-4 h-4 text-brand-yellow shrink-0" aria-hidden="true" />
+                <div className="flex flex-wrap items-center gap-x-2">
+                  <a
+                    href={`tel:+91${primaryDigits}`}
+                    className="hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow rounded"
+                  >
+                    +91 {helplinePrimary}
+                  </a>
+                  <span aria-hidden="true" className="text-slate-600">/</span>
+                  <a
+                    href={`tel:+91${secondaryDigits}`}
+                    className="hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow rounded"
+                  >
+                    +91 {helplineSecondary}
+                  </a>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <Mail className="w-4 h-4 text-brand-yellow shrink-0" aria-hidden="true" />
+                <a
+                  href={`mailto:${campusEmail}`}
+                  className="hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-yellow rounded"
+                >
+                  {campusEmail}
+                </a>
+              </div>
+
+              <div className="flex items-center gap-2.5 text-xs text-slate-400">
+                <Clock className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+                <span>Mon–Sun, 8:00 AM – 8:30 PM</span>
+              </div>
+            </address>
+          </div>
         </div>
+      </div>
 
-        {/* Bottom Credits */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} Rankerspath Educational Pvt. Ltd. All rights reserved.</p>
-          <div className="flex items-center gap-4 flex-wrap">
+      {/* Bottom Legal & Utility Bar */}
+      <div className="border-t border-slate-800/80 bg-[#040A18]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+          <p className="text-center sm:text-left">
+            &copy; {currentYear} RankersPath Educational Pvt. Ltd. All rights reserved.
+          </p>
+
+          <nav aria-label="Institutional and Legal" className="flex items-center flex-wrap justify-center gap-x-5 gap-y-2">
             <button
-              onClick={onOpenRefundPolicy}
-              className="text-slate-400 hover:text-brand-yellow underline transition"
+              type="button"
+              onClick={(e) => handleAction(onOpenAbout, null, e)}
+              className="hover:text-slate-200 transition-colors cursor-pointer"
             >
-              Official Refund &amp; Transfer Policy
+              About Us
             </button>
-            <span className="text-slate-700">•</span>
             <button
-              onClick={() => onOpenCashfreePortal && onOpenCashfreePortal()}
-              className="text-emerald-400 hover:text-emerald-300 font-bold flex items-center gap-1 transition"
-              title="Official Cashfree Online Fee & Admission Payment Portal"
+              type="button"
+              onClick={(e) => handleAction(onOpenTeam, null, e)}
+              className="hover:text-slate-200 transition-colors cursor-pointer"
             >
-              <span>💳 Cashfree Fee Portal</span>
+              Faculty
             </button>
-            <span className="text-slate-700">•</span>
+            <button
+              type="button"
+              onClick={(e) => handleAction(onOpenRefundPolicy, null, e)}
+              className="hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              Refund Policy
+            </button>
             <a
               href={import.meta.env.VITE_ADMIN_PORTAL_URL || 'http://localhost:5174'}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-slate-400 hover:text-brand-yellow flex items-center gap-1 transition font-semibold"
-              title="Access Admin & Faculty Portal"
+              className="hover:text-slate-200 transition-colors inline-flex items-center gap-1"
             >
-              <span>🔐 Staff &amp; Faculty Portal</span>
+              <span>Admin ERP</span>
+              <ExternalLink className="w-3 h-3" aria-hidden="true" />
             </a>
-            <span className="text-slate-700">•</span>
-            <span className="text-slate-400">Safalta Ka Sankalp</span>
-          </div>
+          </nav>
         </div>
-
       </div>
     </footer>
   );

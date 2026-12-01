@@ -62,7 +62,7 @@ const DEFAULT_FOUNDERS = [
     subject: 'Coming Soon',
     exp: 'Announcement Coming Soon',
     photo: '/assets/web/faculty-coming-soon.svg',
-    bio: 'Distinguished senior faculty mentor joining Rankers Path founding team. Official announcement coming soon.',
+    bio: 'Distinguished senior faculty mentor joining RankersPath founding team. Official announcement coming soon.',
     isComingSoon: true
   }
 ];
@@ -103,7 +103,7 @@ export default function FacultySection({ onOpenTeam }) {
 
           <p className="mt-4 text-base sm:text-lg text-slate-600 leading-relaxed">
             Unlike conventional coaching giants where classes are handed over to junior trainee teachers, 
-            at Rankers Path, <strong className="text-brand-navy font-bold">our senior educators teach every single batch personally.</strong>
+            at RankersPath, <strong className="text-brand-navy font-bold">our senior educators teach every single batch personally.</strong>
           </p>
         </div>
 
@@ -119,7 +119,7 @@ export default function FacultySection({ onOpenTeam }) {
                 <div className="w-36 h-36 rounded-2xl overflow-hidden border-4 border-white shadow-md group-hover:border-brand-yellow transition duration-300 bg-slate-100">
                   <img
                     src={resolvePhotoUrl(f.photo)}
-                    alt={`${f.name} — ${f.role || f.subject} Faculty Mentor at Rankers Path Indore`}
+                    alt={`${f.name} — ${f.role || f.subject} Faculty Mentor at RankersPath Indore`}
                     loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                   />
@@ -157,7 +157,7 @@ export default function FacultySection({ onOpenTeam }) {
                 {(f.isComingSoon || f.id === 'fac-coming-soon') && (
                   <div className="mt-3 text-center">
                     <span className="inline-block px-3 py-1 bg-amber-100 text-amber-900 font-extrabold text-[11px] rounded-full uppercase tracking-wider border border-amber-300/60">
-                      ✨ Coming Soon / घोषणा जल्द
+                      ✨ Announcement Coming Soon
                     </span>
                   </div>
                 )}
@@ -189,15 +189,15 @@ export default function FacultySection({ onOpenTeam }) {
             </span>
             <h3 className="text-2xl sm:text-3xl font-black mt-1">Central India&apos;s Most Experienced Faculty Team</h3>
             <p className="text-slate-300 text-sm mt-2">
-              Ramakant Deshmukh (Botany), Bhaskar Sharma (Chemistry), Sanjay Chauhan (Zoology), 
-              Jaivir Singh (Physics), Ashlesha Phadnis (Chemistry), Sanjay Chaurasia (Maths), Abhishek Jaiswal (Maths) &amp; Distinguished Senior Mentors.
+              Sandeep Bamnia (Physics), Ramakant Deshmukh (Botany), Ashlesha Phadnis (Chemistry), Sanjay Chauhan (Zoology),
+              Jaivir Singh (Physics), Sanjay Chaurasia (Maths), SKS Sir (Maths), Bhaskar Sharma (Chemistry) &amp; Abhishek Jaiswal (Maths).
             </p>
           </div>
           
-          <div className="rounded-2xl overflow-hidden shadow-inner border border-white/20 bg-white/5 p-2 sm:p-4 cursor-pointer hover:border-brand-yellow/50 transition" onClick={onOpenTeam}>
+          <div className="rounded-2xl overflow-hidden shadow-inner border border-white/20 bg-white p-2 sm:p-4 cursor-pointer hover:border-brand-yellow/50 transition" onClick={onOpenTeam}>
             <img
               src="/assets/web/faculty-team-full.png"
-              alt="Rankers Path Full Faculty Team"
+              alt="RankersPath Full Faculty Team"
               className="w-full h-auto object-contain mx-auto rounded-xl"
             />
           </div>

@@ -827,7 +827,7 @@ export default function ClassCalendarDesk() {
                     {(DEFAULT_FACULTIES[activeStream] || []).map((f, i) => (
                       <option key={i} value={f}>{f}</option>
                     ))}
-                    <option value="Rankers Faculty Team">Rankers Path Faculty Team</option>
+                    <option value="Rankers Faculty Team">RankersPath Faculty Team</option>
                   </select>
                 </div>
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Phone, User, LogOut, Menu, X, Home, MapPin, Award, CheckCircle2, ChevronDown, CreditCard } from 'lucide-react';
-import RankersPathLogo from './RankersPathLogo';
+import RankersPathLogo, { RankersPathBrandLogo } from './RankersPathLogo';
 
 export default function Navbar({
   user,
@@ -60,20 +60,20 @@ export default function Navbar({
     <>
       {/* MAIN HEADER NAVBAR (Pure White Background with Clean Navy Uppercase Menu Links) */}
       <header className="sticky top-0 z-50 bg-white border-b border-slate-200/90 shadow-sm transition-all">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 h-20 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-3">
           
           {/* Brand Logo & Tagline */}
           <a
             href="/"
             onClick={handleGoHome}
-            className="flex items-center gap-3 group flex-shrink-0 cursor-pointer"
+            className="flex items-center group min-w-0 flex-shrink cursor-pointer"
             title="RankersPath Indore — Safalta Ka Sankalp (Home)"
           >
-            <RankersPathLogo className="h-10 sm:h-12 w-auto object-contain transition group-hover:scale-[1.02]" />
+            <RankersPathLogo className="h-6 sm:h-9 lg:h-10 w-auto max-w-[165px] sm:max-w-[230px] lg:max-w-[260px] object-contain transition group-hover:scale-[1.02]" />
           </a>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-2 xl:gap-3 2xl:gap-3.5 text-xs font-black text-slate-800 uppercase tracking-wide">
+          <nav className="hidden lg:flex items-center gap-1.5 xl:gap-3 2xl:gap-3.5 text-[11px] xl:text-xs font-black text-slate-800 uppercase tracking-wide flex-shrink-0">
             {/* Primary HOME Navigation Button */}
             <a
               href="/"
@@ -204,70 +204,6 @@ export default function Navbar({
               ADMISSION FORM
             </a>
 
-            {/* SEPARATE RSAT BUTTON WITH LOGOUT */}
-            {rsatUser ? (
-              <div className="flex items-center shadow-sm rounded-lg overflow-hidden border border-emerald-500/40">
-                <a
-                  href="/rsat-portal"
-                  onClick={(e) => { e.preventDefault(); onOpenRSAT(); }}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer"
-                  title="Open RSAT Dashboard"
-                >
-                  <Award className="w-3.5 h-3.5 text-brand-yellow" />
-                  <span>RSAT: {typeof rsatUser?.fullName === 'string' ? rsatUser.fullName.split(' ')[0] : 'PORTAL'}</span>
-                </a>
-                <button
-                  onClick={onLogoutRsat}
-                  className="px-2 py-1.5 bg-emerald-800 hover:bg-red-600 text-emerald-100 hover:text-white border-l border-emerald-700/60 font-bold text-xs transition flex items-center justify-center cursor-pointer"
-                  title="Logout from RSAT"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ) : (
-              <a
-                href="/rsat-portal"
-                onClick={(e) => { e.preventDefault(); onOpenRSAT(); }}
-                className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider transition shadow-sm whitespace-nowrap transform hover:scale-105 active:scale-95 flex items-center gap-1.5 cursor-pointer"
-                title="RSAT — Scholarship Exam (Online CBT & Offline)"
-              >
-                <Award className="w-3.5 h-3.5 text-brand-yellow" />
-                <span>RSAT</span>
-              </a>
-            )}
-
-            {/* SEPARATE RANKEX BUTTON WITH LOGOUT */}
-            {rankxUser ? (
-              <div className="flex items-center shadow-sm rounded-lg overflow-hidden border border-amber-500/50">
-                <a
-                  href="/rankex-portal"
-                  onClick={(e) => { e.preventDefault(); onOpenRankX(); }}
-                  className="px-3 py-1.5 bg-brand-yellow hover:bg-[#e6a500] text-brand-navy font-black text-xs uppercase tracking-wider transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer"
-                  title="Open RANKEX Dashboard"
-                >
-                  <Award className="w-3.5 h-3.5 text-brand-navy" />
-                  <span>RANKEX: {typeof rankxUser?.fullName === 'string' ? rankxUser.fullName.split(' ')[0] : 'PORTAL'}</span>
-                </a>
-                <button
-                  onClick={onLogoutRankX}
-                  className="px-2 py-1.5 bg-amber-600 hover:bg-red-600 text-white border-l border-amber-600/70 font-bold text-xs transition flex items-center justify-center cursor-pointer"
-                  title="Logout from RANKEX"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ) : (
-              <a
-                href="/rankex-portal"
-                onClick={(e) => { e.preventDefault(); onOpenRankX(); }}
-                className="px-3.5 py-1.5 rounded-lg bg-brand-yellow text-brand-navy hover:bg-[#e6a500] font-black text-xs uppercase tracking-wider transition shadow-sm whitespace-nowrap transform hover:scale-105 active:scale-95 flex items-center gap-1.5 cursor-pointer"
-                title="RANKEX — Talent & Excellence Scholarship Exam (Online & Offline)"
-              >
-                <Award className="w-3.5 h-3.5 text-brand-navy" />
-                <span>RANKEX</span>
-              </a>
-            )}
-
             {/* Dropdown for ABOUT US (About RankersPath, Faculty Team, Rankers & Reviews) */}
             <div
               className="relative"
@@ -301,7 +237,10 @@ export default function Navbar({
                     }`}
                   >
                     <div>
-                      <span className="block text-slate-900 font-extrabold">About RankersPath</span>
+                      <span className="text-slate-900 font-extrabold flex items-center gap-1.5">
+                        <span>About</span>
+                        <RankersPathBrandLogo className="h-3.5 w-auto inline-block" />
+                      </span>
                       <span className="text-[10px] text-slate-500 font-normal">Our Legacy, Mission &amp; Methodology</span>
                     </div>
                     <span className="text-[10px] bg-brand-yellow/30 text-brand-navy px-1.5 py-0.5 rounded font-black">STORY</span>
@@ -373,145 +312,112 @@ export default function Navbar({
               CONTACT
             </a>
 
-            {/* LOGIN / SIGN IN / STUDENT ACCOUNT BUTTON (SMART SESSION AWARE) */}
+            {/* RSAT NAV LINK */}
+            <a
+              href="/rsat-portal"
+              onClick={(e) => { e.preventDefault(); onOpenRSAT(); }}
+              className={`px-3 py-1.5 rounded-lg font-black text-xs uppercase tracking-wider transition shadow-sm whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                activeTab === 'rsat-dashboard'
+                  ? 'bg-emerald-700 text-white ring-2 ring-emerald-500/60 ring-offset-1'
+                  : 'bg-emerald-600 hover:bg-emerald-700 text-white hover:scale-105 active:scale-95'
+              }`}
+              title="RSAT — Scholarship Exam (Online CBT & Offline)"
+            >
+              <Award className="w-3.5 h-3.5 text-brand-yellow" />
+              <span>RSAT</span>
+            </a>
+
+            {/* RANKEX NAV LINK WITH OFFICIAL LOGO */}
+            <a
+              href="/rankex-portal"
+              onClick={(e) => { e.preventDefault(); onOpenRankX(); }}
+              className={`px-2.5 py-1 rounded-lg border transition shadow-xs whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                activeTab === 'rankx-dashboard'
+                  ? 'bg-amber-50/90 border-amber-400 ring-2 ring-amber-400/50'
+                  : 'bg-white hover:bg-slate-50 border-slate-200/90 hover:border-amber-400 transform hover:scale-105 active:scale-95'
+              }`}
+              title="RANKEX — Excellence Exam (Online & Offline)"
+            >
+              <img
+                src="/assets/web/rankex-logo.png"
+                alt="RANKEX — Excellence Exam"
+                className="h-6 w-auto object-contain select-none"
+                draggable="false"
+              />
+            </a>
+
+            {/* STUDENT LOGIN / ENROLLED STUDENT ACCOUNT BUTTON */}
             {user ? (
-              <div className="flex items-center gap-2 ml-2">
+              <div className="flex items-center gap-1.5 ml-2 flex-shrink-0">
                 <button
                   onClick={onOpenDashboard}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803d] text-white font-black text-xs uppercase tracking-wider transition shadow-sm whitespace-nowrap flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803d] text-white font-black text-xs uppercase tracking-wider transition shadow-sm whitespace-nowrap flex items-center gap-1.5 max-w-[140px] cursor-pointer"
                   title="Enrolled Student Dashboard"
                 >
-                  <User className="w-3.5 h-3.5 text-brand-yellow" />
-                  <span>{typeof user?.fullName === 'string' ? user.fullName.split(' ')[0] : 'STUDENT ZONE'}</span>
+                  <User className="w-3.5 h-3.5 text-brand-yellow flex-shrink-0" />
+                  <span className="truncate">{typeof user?.fullName === 'string' ? user.fullName.split(' ')[0] : 'STUDENT'}</span>
                 </button>
                 <button
                   onClick={onLogout}
-                  className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 transition font-black text-xs uppercase tracking-wider flex items-center gap-1 shadow-xs"
+                  className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 transition font-black text-xs uppercase tracking-wider flex items-center gap-1 shadow-xs flex-shrink-0 cursor-pointer"
                   title="Logout from Classroom Account"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span className="text-[11px]">LOGOUT</span>
                 </button>
               </div>
-            ) : activeTab === 'rsat-dashboard' && rsatUser ? (
-              <div className="flex items-center gap-2 ml-2">
-                <button
-                  onClick={onOpenRsatDashboard}
-                  className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider transition shadow-sm whitespace-nowrap flex items-center gap-1.5"
-                  title="RSAT Dashboard"
-                >
-                  <Award className="w-3.5 h-3.5 text-brand-yellow" />
-                  <span>RSAT: {typeof rsatUser?.fullName === 'string' ? rsatUser.fullName.split(' ')[0] : 'ASPIRANT'}</span>
-                </button>
-                <button
-                  onClick={onLogoutRsat}
-                  className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 transition font-black text-xs uppercase tracking-wider flex items-center gap-1 shadow-xs"
-                  title="Logout from RSAT"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span className="text-[11px]">LOGOUT RSAT</span>
-                </button>
-              </div>
-            ) : activeTab === 'rankx-dashboard' && rankxUser ? (
-              <div className="flex items-center gap-2 ml-2">
-                <button
-                  onClick={onOpenRankXDashboard}
-                  className="px-3.5 py-1.5 rounded-lg bg-brand-yellow hover:bg-[#e6a500] text-brand-navy font-black text-xs uppercase tracking-wider transition shadow-sm whitespace-nowrap flex items-center gap-1.5"
-                  title="RANKEX Dashboard"
-                >
-                  <Award className="w-3.5 h-3.5 text-brand-navy" />
-                  <span>RANKEX: {typeof rankxUser?.fullName === 'string' ? rankxUser.fullName.split(' ')[0] : 'CANDIDATE'}</span>
-                </button>
-                <button
-                  onClick={onLogoutRankX}
-                  className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 transition font-black text-xs uppercase tracking-wider flex items-center gap-1 shadow-xs"
-                  title="Logout from RANKEX"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span className="text-[11px]">LOGOUT RANKEX</span>
-                </button>
-              </div>
             ) : (
               <button
                 onClick={onOpenLogin}
-                className="ml-2 px-4 py-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803d] text-white font-black text-xs uppercase tracking-wider transition shadow-sm whitespace-nowrap transform hover:scale-105 active:scale-95 flex items-center gap-1.5"
+                className="ml-2 px-3.5 py-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803d] text-white font-black text-xs uppercase tracking-wider transition shadow-sm whitespace-nowrap transform hover:scale-105 active:scale-95 flex items-center gap-1.5 cursor-pointer flex-shrink-0"
                 title="Student Login / Sign In"
               >
                 <User className="w-3.5 h-3.5" />
-                <span>LOGIN / SIGN IN</span>
+                <span>STUDENT LOGIN</span>
               </button>
             )}
           </nav>
 
           {/* Mobile Menu Button (lg:hidden) with Quick Login / Logout */}
-          <div className="lg:hidden flex items-center gap-2">
+          <div className="lg:hidden flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             {user ? (
               <div className="flex items-center gap-1.5">
                 <button
+                  type="button"
                   onClick={onOpenDashboard}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#16A34A] text-white font-black text-[11px] uppercase tracking-wider flex items-center gap-1 shadow-sm"
+                  className="px-2.5 py-2 rounded-lg bg-[#16A34A] text-white font-black text-[11px] uppercase tracking-wider flex items-center gap-1 shadow-sm max-w-[110px] min-h-[38px]"
                   title="Student Portal"
                 >
-                  <User className="w-3 h-3 text-brand-yellow" />
-                  <span>{typeof user?.fullName === 'string' ? user.fullName.split(' ')[0] : 'PORTAL'}</span>
+                  <User className="w-3.5 h-3.5 text-brand-yellow flex-shrink-0" />
+                  <span className="truncate">{typeof user?.fullName === 'string' ? user.fullName.split(' ')[0] : 'PORTAL'}</span>
                 </button>
                 <button
+                  type="button"
                   onClick={onLogout}
-                  className="p-1.5 rounded-lg bg-red-50 text-red-600 border border-red-200"
+                  className="p-2 rounded-lg bg-red-50 text-red-600 border border-red-200 flex-shrink-0 min-w-[38px] min-h-[38px] flex items-center justify-center"
                   title="Logout"
+                  aria-label="Logout"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ) : activeTab === 'rsat-dashboard' && rsatUser ? (
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={onOpenRsatDashboard}
-                  className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-black text-[11px] uppercase tracking-wider flex items-center gap-1 shadow-sm"
-                  title="RSAT Portal"
-                >
-                  <Award className="w-3 h-3 text-brand-yellow" />
-                  <span>{typeof rsatUser?.fullName === 'string' ? rsatUser.fullName.split(' ')[0] : 'RSAT'}</span>
-                </button>
-                <button
-                  onClick={onLogoutRsat}
-                  className="p-1.5 rounded-lg bg-red-50 text-red-600 border border-red-200"
-                  title="Logout RSAT"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ) : activeTab === 'rankx-dashboard' && rankxUser ? (
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={onOpenRankXDashboard}
-                  className="px-2.5 py-1.5 rounded-lg bg-brand-yellow text-brand-navy font-black text-[11px] uppercase tracking-wider flex items-center gap-1 shadow-sm"
-                  title="RANKEX Portal"
-                >
-                  <Award className="w-3 h-3 text-brand-navy" />
-                  <span>{typeof rankxUser?.fullName === 'string' ? rankxUser.fullName.split(' ')[0] : 'RANKEX'}</span>
-                </button>
-                <button
-                  onClick={onLogoutRankX}
-                  className="p-1.5 rounded-lg bg-red-50 text-red-600 border border-red-200"
-                  title="Logout RANKEX"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <LogOut className="w-4 h-4" />
                 </button>
               </div>
             ) : (
               <button
+                type="button"
                 onClick={onOpenLogin}
-                className="px-2.5 py-1.5 rounded-lg bg-[#16A34A] text-white font-black text-[11px] uppercase tracking-wider flex items-center gap-1 shadow-sm"
+                className="px-2.5 sm:px-3 py-2 rounded-xl bg-[#16A34A] hover:bg-[#15803d] text-white font-black text-[11px] sm:text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-sm active:scale-95 transition min-h-[38px]"
+                title="Student Login Portal"
               >
-                <User className="w-3 h-3" />
-                <span>LOGIN</span>
+                <User className="w-3.5 h-3.5 text-brand-yellow flex-shrink-0" />
+                <span><span className="hidden min-[400px]:inline">STUDENT </span>LOGIN</span>
               </button>
             )}
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition"
+              className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition min-w-[44px] min-h-[44px] flex items-center justify-center"
               aria-label="Toggle menu"
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -521,7 +427,7 @@ export default function Navbar({
 
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-t border-slate-200 px-4 pt-3 pb-8 space-y-2 shadow-xl animate-fadeIn max-h-[calc(100vh-5rem)] overflow-y-auto overscroll-contain">
+          <div className="lg:hidden bg-white border-t border-slate-200 px-4 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-2 shadow-xl animate-fadeIn max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain">
             {/* Mobile Home Button */}
             <button
               onClick={handleGoHome}
@@ -584,75 +490,13 @@ export default function Navbar({
                 </button>
               </div>
             </div>
-            {/* RSAT */}
-            {rsatUser ? (
-              <div className="w-full py-2 px-3 border-b border-slate-100 rounded-lg flex items-center justify-between bg-emerald-50 text-emerald-800">
-                <button
-                  onClick={() => { setMobileMenuOpen(false); onOpenRSAT(); }}
-                  className="flex items-center gap-2 text-xs font-black uppercase text-left flex-1"
-                >
-                  <Award className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                  <span>RSAT: {typeof rsatUser?.fullName === 'string' ? rsatUser.fullName.split(' ')[0] : 'ASPIRANT'}</span>
-                </button>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); onLogoutRsat(); }}
-                  className="px-2 py-1 rounded bg-red-100 hover:bg-red-600 text-red-700 hover:text-white text-[10px] font-black transition flex items-center gap-1"
-                  title="Logout RSAT"
-                >
-                  <LogOut className="w-3 h-3" />
-                  <span>LOGOUT</span>
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => { setMobileMenuOpen(false); onOpenRSAT(); }}
-                className="w-full text-left py-2.5 px-3 text-sm font-black border-b border-slate-100 uppercase hover:bg-emerald-50 rounded-lg flex items-center justify-between text-emerald-700"
-              >
-                <span className="flex items-center gap-2">
-                  <Award className="w-4 h-4 text-emerald-600" />
-                  <span>RSAT SCHOLARSHIP EXAM</span>
-                </span>
-                <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">ONLINE / OFFLINE</span>
-              </button>
-            )}
-
-            {/* RANKEX */}
-            {rankxUser ? (
-              <div className="w-full py-2 px-3 border-b border-slate-100 rounded-lg flex items-center justify-between bg-amber-50 text-brand-navy">
-                <button
-                  onClick={() => { setMobileMenuOpen(false); onOpenRankX(); }}
-                  className="flex items-center gap-2 text-xs font-black uppercase text-left flex-1"
-                >
-                  <Award className="w-4 h-4 text-brand-yellowDark flex-shrink-0" />
-                  <span>RANKEX: {typeof rankxUser?.fullName === 'string' ? rankxUser.fullName.split(' ')[0] : 'CANDIDATE'}</span>
-                </button>
-                <button
-                  onClick={() => { setMobileMenuOpen(false); onLogoutRankX(); }}
-                  className="px-2 py-1 rounded bg-red-100 hover:bg-red-600 text-red-700 hover:text-white text-[10px] font-black transition flex items-center gap-1"
-                  title="Logout RANKEX"
-                >
-                  <LogOut className="w-3 h-3" />
-                  <span>LOGOUT</span>
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => { setMobileMenuOpen(false); onOpenRankX(); }}
-                className="w-full text-left py-2.5 px-3 text-sm font-black border-b border-slate-100 uppercase hover:bg-amber-50 rounded-lg flex items-center justify-between text-brand-navy"
-              >
-                <span className="flex items-center gap-2">
-                  <Award className="w-4 h-4 text-brand-yellowDark" />
-                  <span>RANKEX 2027 EXAM</span>
-                </span>
-                <span className="text-[10px] bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full">ONLINE / OFFLINE</span>
-              </button>
-            )}
 
             {/* ABOUT US SECTION IN MOBILE MENU */}
             <div className="border-b border-slate-100 pb-1">
-              <span className="block px-3 pt-2 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                ABOUT RANKERS PATH
-              </span>
+              <div className="px-3 pt-2 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <span>ABOUT</span>
+                <RankersPathBrandLogo className="h-3 w-auto inline-block" />
+              </div>
               <button
                 onClick={() => { setMobileMenuOpen(false); if (onOpenAbout) onOpenAbout(); }}
                 className={`block w-full text-left py-2 px-3 text-sm font-bold rounded-lg transition ${
@@ -695,7 +539,7 @@ export default function Navbar({
               <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">CASHFREE PG</span>
             </button>
             <button
-              onClick={(e) => handleNavigateHomeSection('centres', e)}
+              onClick={(e) => handleNavigateHomeSection('contact', e)}
               className="block w-full text-left py-2 px-3 text-sm font-bold text-slate-800 border-b border-slate-100 uppercase hover:bg-slate-50 rounded-lg"
             >
               INDORE CENTRES
@@ -706,6 +550,75 @@ export default function Navbar({
             >
               CONTACT &amp; ADMISSION
             </button>
+
+            {/* RSAT */}
+            {rsatUser ? (
+              <div className="w-full py-2 px-3 border-b border-slate-100 rounded-lg flex items-center justify-between gap-2 bg-emerald-50 text-emerald-800">
+                <button
+                  onClick={() => { setMobileMenuOpen(false); onOpenRSAT(); }}
+                  className="flex items-center gap-2 text-xs font-black uppercase text-left flex-1 min-w-0"
+                >
+                  <Award className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <span className="truncate">RSAT: {typeof rsatUser?.fullName === 'string' ? rsatUser.fullName.split(' ')[0] : 'ASPIRANT'}</span>
+                </button>
+                <button
+                  onClick={() => { setMobileMenuOpen(false); onLogoutRsat(); }}
+                  className="px-2 py-1 rounded bg-red-100 hover:bg-red-600 text-red-700 hover:text-white text-[10px] font-black transition flex items-center gap-1 flex-shrink-0"
+                  title="Logout RSAT"
+                >
+                  <LogOut className="w-3 h-3" />
+                  <span>LOGOUT</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => { setMobileMenuOpen(false); onOpenRSAT(); }}
+                className="w-full text-left py-2.5 px-3 text-sm font-black border-b border-slate-100 uppercase hover:bg-emerald-50 rounded-lg flex items-center justify-between text-emerald-700"
+              >
+                <span className="flex items-center gap-2">
+                  <Award className="w-4 h-4 text-emerald-600" />
+                  <span>RSAT SCHOLARSHIP EXAM</span>
+                </span>
+                <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">ONLINE / OFFLINE</span>
+              </button>
+            )}
+
+            {/* RANKEX */}
+            {rankxUser ? (
+              <div className="w-full py-2 px-3 border-b border-slate-100 rounded-lg flex items-center justify-between gap-2 bg-amber-50 text-brand-navy">
+                <button
+                  onClick={() => { setMobileMenuOpen(false); onOpenRankX(); }}
+                  className="flex items-center gap-2 text-xs font-black uppercase text-left flex-1 min-w-0"
+                >
+                  <Award className="w-4 h-4 text-brand-yellowDark flex-shrink-0" />
+                  <span className="truncate">RANKEX: {typeof rankxUser?.fullName === 'string' ? rankxUser.fullName.split(' ')[0] : 'CANDIDATE'}</span>
+                </button>
+                <button
+                  onClick={() => { setMobileMenuOpen(false); onLogoutRankX(); }}
+                  className="px-2 py-1 rounded bg-red-100 hover:bg-red-600 text-red-700 hover:text-white text-[10px] font-black transition flex items-center gap-1 flex-shrink-0"
+                  title="Logout RANKEX"
+                >
+                  <LogOut className="w-3 h-3" />
+                  <span>LOGOUT</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => { setMobileMenuOpen(false); onOpenRankX(); }}
+                className="w-full text-left py-2 px-3 border-b border-slate-100 uppercase hover:bg-amber-50 rounded-lg flex items-center justify-between text-brand-navy"
+              >
+                <div className="flex items-center gap-2">
+                  <img
+                    src="/assets/web/rankex-logo.png"
+                    alt="RANKEX 2027"
+                    className="h-6 w-auto object-contain select-none"
+                    draggable="false"
+                  />
+                  <span className="text-xs font-black uppercase text-slate-800">2027 EXAM</span>
+                </div>
+                <span className="text-[10px] bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full">ONLINE / OFFLINE</span>
+              </button>
+            )}
             <button
               onClick={() => { setMobileMenuOpen(false); onOpenRefundPolicy(); }}
               className={`block w-full text-left py-2 px-3 text-sm font-bold border-b border-slate-100 uppercase hover:bg-slate-50 rounded-lg ${
@@ -767,7 +680,7 @@ export default function Navbar({
                     className="w-full py-2.5 px-3 bg-brand-navy hover:bg-slate-800 text-white rounded-lg font-black text-xs uppercase tracking-wider text-center shadow flex items-center justify-center gap-1.5"
                   >
                     <User className="w-3.5 h-3.5 text-brand-yellow" />
-                    <span>LOGIN / SIGN IN</span>
+                    <span>STUDENT LOGIN</span>
                   </button>
                 </div>
               )}

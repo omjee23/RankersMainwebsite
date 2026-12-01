@@ -18,7 +18,7 @@ import {
   Star,
   ChevronRight
 } from 'lucide-react';
-import RankersPathLogo from './RankersPathLogo';
+import RankersPathLogo, { RankersPathBrandLogo, RankersPathBrandText } from './RankersPathLogo';
 
 export default function AboutRankersPathView({
   onBack,
@@ -127,7 +127,10 @@ export default function AboutRankersPathView({
             <span>/</span>
             <span>About Us</span>
             <span>/</span>
-            <span className="text-brand-navy font-extrabold">About RankersPath</span>
+            <span className="text-brand-navy font-extrabold flex items-center gap-1.5">
+              <span>About</span>
+              <RankersPathBrandLogo className="h-4 w-auto inline-block" />
+            </span>
           </div>
         </div>
       </div>
@@ -142,7 +145,10 @@ export default function AboutRankersPathView({
           <div className="max-w-3xl space-y-5">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-yellow/20 text-brand-yellow border border-brand-yellow/30 text-xs font-black uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Safalta Ka Sankalp &bull; About RankersPath</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span>Safalta Ka Sankalp &bull; About</span>
+                <RankersPathBrandLogo className="h-3.5 w-auto inline-block" />
+              </span>
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white leading-tight">
@@ -153,7 +159,7 @@ export default function AboutRankersPathView({
             </h1>
 
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
-              RankersPath was established with a clear, singular pledge: to bring genuine Kota-pedigree coaching to Indore without the impersonal chaos of massive commercial coaching factories. Here, mentorship is a sacred bond, batches are capped at 30–40 students, and every single class is taken by founding directors with over 25 years of proven results.
+              <strong>RankersPath</strong> was established with a clear, singular pledge: to bring genuine Kota-pedigree coaching to Indore without the impersonal chaos of massive commercial coaching factories. Here, mentorship is a sacred bond, batches are capped at 30–40 students, and every single class is taken by founding directors with over 25 years of proven results.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -242,7 +248,11 @@ export default function AboutRankersPathView({
                     <Award className="w-6 h-6 text-brand-yellow" />
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-white text-base">The RankersPath Creed</h4>
+                    <h4 className="font-extrabold text-white text-base flex items-center gap-1.5">
+                      <span>The</span>
+                      <RankersPathBrandLogo className="h-4 w-auto inline-block" />
+                      <span>Creed</span>
+                    </h4>
                     <p className="text-xs text-brand-yellow font-bold uppercase tracking-wider">Safalta Ka Sankalp</p>
                   </div>
                 </div>
@@ -285,8 +295,10 @@ export default function AboutRankersPathView({
             <span className="px-3 py-1 rounded-full bg-brand-yellow/20 text-brand-navy font-black text-xs uppercase tracking-wider">
               Institutional Advantage
             </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
-              The 6 Pillars of RankersPath Excellence
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 flex items-center justify-center flex-wrap gap-2">
+              <span>The 6 Pillars of</span>
+              <RankersPathBrandLogo className="h-6 sm:h-7 w-auto inline-block" />
+              <span>Excellence</span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-600">
               Engineered systematically to ensure every student transitions from rote learning to Top-Rank competitive mastery.
@@ -437,7 +449,7 @@ export default function AboutRankersPathView({
               <div className="rounded-2xl overflow-hidden h-44 sm:h-56 bg-slate-800 border border-slate-700">
                 <img
                   src="/assets/web/gallery-1.jpg"
-                  alt="Rankers Path Classroom"
+                  alt="RankersPath Classroom"
                   className="w-full h-full object-cover"
                   onError={(e) => { e.target.src = '/assets/web/hero.jpg'; }}
                 />
@@ -445,7 +457,7 @@ export default function AboutRankersPathView({
               <div className="rounded-2xl overflow-hidden h-44 sm:h-56 bg-slate-800 border border-slate-700">
                 <img
                   src="/assets/web/gallery-2.jpg"
-                  alt="Rankers Path Mentorship"
+                  alt="RankersPath Mentorship"
                   className="w-full h-full object-cover"
                   onError={(e) => { e.target.src = '/assets/web/hero.jpg'; }}
                 />
@@ -453,7 +465,7 @@ export default function AboutRankersPathView({
               <div className="rounded-2xl overflow-hidden h-44 sm:h-56 bg-slate-800 border border-slate-700">
                 <img
                   src="/assets/web/gallery-3.jpg"
-                  alt="Rankers Path Library"
+                  alt="RankersPath Library"
                   className="w-full h-full object-cover"
                   onError={(e) => { e.target.src = '/assets/web/hero.jpg'; }}
                 />
@@ -461,7 +473,7 @@ export default function AboutRankersPathView({
               <div className="rounded-2xl overflow-hidden h-44 sm:h-56 bg-slate-800 border border-slate-700">
                 <img
                   src="/assets/web/gallery-4.jpg"
-                  alt="Rankers Path Doubt Sessions"
+                  alt="RankersPath Doubt Sessions"
                   className="w-full h-full object-cover"
                   onError={(e) => { e.target.src = '/assets/web/hero.jpg'; }}
                 />
@@ -479,8 +491,9 @@ export default function AboutRankersPathView({
             <Award className="w-8 h-8" />
           </div>
 
-          <h2 className="text-2xl sm:text-4xl font-black text-white">
-            Begin Your Top-Rank Journey with RankersPath
+          <h2 className="text-2xl sm:text-4xl font-black text-white flex items-center justify-center flex-wrap gap-2">
+            <span>Begin Your Top-Rank Journey with</span>
+            <RankersPathBrandLogo className="h-6 sm:h-8 w-auto inline-block" />
           </h2>
 
           <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">

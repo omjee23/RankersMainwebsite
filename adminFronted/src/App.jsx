@@ -51,7 +51,8 @@ import {
   Zap,
   Copy,
   MessageCircle,
-  ExternalLink
+  ExternalLink,
+  PhoneCall
 } from 'lucide-react';
 import { adminApi } from './services/adminApi';
 import { compressImage, resolvePhotoUrl } from './utils/imageCompressor';
@@ -71,6 +72,7 @@ import BiometricAttendanceDesk from './components/BiometricAttendanceDesk';
 import TestimonialsDesk from './components/TestimonialsDesk';
 import RsatCommandCenterDesk from './components/RsatCommandCenterDesk';
 import RankXCommandCenterDesk from './components/RankXCommandCenterDesk';
+import EnquiriesDesk from './components/EnquiriesDesk';
 
 export default function App() {
   const [adminUser, setAdminUser] = useState(null);
@@ -283,9 +285,9 @@ export default function App() {
   const getStudentWhatsAppUrl = (student, plainPassword) => {
     const cleanMobile = String(student.mobile || '').replace(/\D/g, '').slice(-10);
     const passLine = plainPassword ? `🔑 *Password:* ${plainPassword}` : `🔑 *Password:* (Use your existing password or reset via 'Forgot Password')`;
-    const text = `🎓 *Rankers Path - Student Portal Login Credentials*
+    const text = `🎓 *RankersPath - Student Portal Login Credentials*
 Namaste ${student.fullName || 'Student'},
-Rankers Path Coaching Indore में आपका स्वागत है! आपका स्टूडेंट पोर्टल खाता सक्रिय है।
+RankersPath Coaching Indore में आपका स्वागत है! आपका स्टूडेंट पोर्टल खाता सक्रिय है।
 
 🌐 *Login Portal:* https://rankerspath.co.in
 📧 *Login Email:* ${student.email || 'N/A'}
@@ -294,7 +296,7 @@ ${passLine}
 📍 *Indore Campus Helpline:* +91 9131435511
 
 कृपया https://rankerspath.co.in पर जाकर अपने ईमेल और पासवर्ड से लॉगिन करें और अपनी कक्षाएं, अध्ययन सामग्री और टेस्ट सीरीज़ देखें।
-_Safalta Ka Sankalp • Rankers Path, Indore_`;
+_Safalta Ka Sankalp • RankersPath, Indore_`;
 
     return `https://wa.me/91${cleanMobile}?text=${encodeURIComponent(text)}`;
   };
@@ -384,10 +386,13 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
   // Check persisted admin session
   useEffect(() => {
     const cached = localStorage.getItem('rp_admin_user');
-    if (cached) {
+    const token = localStorage.getItem('rp_admin_token');
+    if (cached && token) {
       try {
         setAdminUser(JSON.parse(cached));
       } catch (e) {}
+    } else if (cached && !token) {
+      localStorage.removeItem('rp_admin_user');
     }
   }, []);
 
@@ -911,6 +916,12 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
     setLoading(false);
 
     if (res.success && res.data) {
+      if (res.data.token) {
+        localStorage.setItem('rp_admin_token', res.data.token);
+      }
+      if (res.data.user) {
+        localStorage.setItem('rp_admin_user', JSON.stringify(res.data.user));
+      }
       setAdminUser(res.data.user);
     } else {
       setLoginError(res.message || 'Login failed');
@@ -1050,8 +1061,20 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
     }
   };
 
-  const handleProcessMarks = () => {
-    setMarksResult(`Successfully processed marks for 3 students! Top rank assigned to Roll No RPX-2026-0003 with 280/300 marks (100% Scholarship). Results published on student portals!`);
+  const handleProcessMarks = async () => {
+    if (!marksCsvText || !marksCsvText.trim()) {
+      setMarksResult('❌ Please enter valid CSV marks data.');
+      return;
+    }
+    setLoading(true);
+    setMarksResult('');
+    const res = await adminApi.uploadOfflineMarksCSV(marksCsvText);
+    setLoading(false);
+    if (res.success) {
+      setMarksResult(`✅ ${res.message} (Total Evaluated: ${res.data?.totalEvaluated ?? res.data?.updatedCount ?? 0})`);
+    } else {
+      setMarksResult(`❌ ${res.message || 'Failed to upload marks CSV.'}`);
+    }
   };
 
   // 1. If not logged in -> Show Clean Admin Login View
@@ -1060,21 +1083,16 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
       <div className="min-h-screen bg-gradient-to-br from-[#071126] via-[#0B1B3D] to-[#071126] flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
           <div className="bg-brand-navy p-8 text-white text-center border-b border-brand-yellow/30">
-            <div className="flex items-center justify-center gap-3 mb-3">
+            <div className="bg-white px-3.5 py-2 rounded-xl inline-flex flex-col items-stretch shadow-sm mb-3 mx-auto">
               <img
-                src="/assets/web/logo.png"
+                src="/assets/web/header-logo.png"
                 alt="RankersPath"
-                className="h-12 w-auto object-contain"
+                className="h-8 w-auto object-contain"
               />
-              <div className="text-left leading-none">
-                <span className="text-xl font-black text-white italic tracking-wider font-sans">
-                  RANKERS<span className="text-[#009FE3]">PATH</span>
-                </span>
-                <p className="text-[10px] text-brand-yellow font-bold italic mt-0.5">Safalta Ka Sankalp</p>
-              </div>
+              <span className="block h-[2.5px] w-full bg-[#E11D24] rounded-full mt-1" aria-hidden="true" />
             </div>
-            <h2 className="text-lg font-extrabold text-white">Staff &amp; Admin Portal</h2>
-            <p className="text-xs text-slate-300 font-medium mt-0.5">Institutional Management System</p>
+            <h2 className="text-xl font-extrabold text-white">Staff &amp; Admin Portal</h2>
+            <p className="text-xs text-brand-yellow font-semibold mt-1">Safalta Ka Sankalp &bull; Institutional ERP</p>
           </div>
 
           <div className="p-8 space-y-6">
@@ -1366,14 +1384,16 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
       {/* Mobile Top App Bar (< md viewports) */}
       <div className="md:hidden bg-brand-navy text-white px-4 py-3 flex items-center justify-between border-b border-white/10 sticky top-0 z-30 shadow-md flex-shrink-0">
         <div className="flex items-center gap-2">
-          <img
-            src="/assets/web/logo.png"
-            alt="RankersPath"
-            className="h-8 w-auto object-contain"
-          />
-          <span className="text-sm font-black text-white tracking-wide">Rankers Path</span>
-          <span className="text-[10px] bg-brand-yellow/20 text-brand-yellow font-extrabold px-1.5 py-0.5 rounded uppercase">
-            Admin
+          <div className="bg-white px-2.5 py-1 rounded-lg inline-flex flex-col items-stretch">
+            <img
+              src="/assets/web/header-logo.png"
+              alt="RankersPath"
+              className="h-5 w-auto object-contain"
+            />
+            <span className="block h-[2px] w-full bg-[#E11D24] rounded-full mt-0.5" aria-hidden="true" />
+          </div>
+          <span className="text-[10px] bg-brand-yellow/20 text-brand-yellow font-extrabold px-2 py-0.5 rounded uppercase">
+            Admin ERP
           </span>
         </div>
         <button
@@ -1402,16 +1422,13 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
           : 'hidden md:flex md:w-64 md:relative h-auto'
       }`}>
         <div className="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+          <div className="bg-white px-3 py-1.5 rounded-xl inline-flex flex-col items-stretch shadow-sm">
             <img
-              src="/assets/web/logo.png"
+              src="/assets/web/header-logo.png"
               alt="RankersPath"
-              className="h-9 w-auto object-contain"
+              className="h-6 w-auto object-contain"
             />
-            <div className="flex flex-col leading-tight">
-              <span className="text-base font-black text-white tracking-wide">Rankers Path</span>
-              <span className="text-[10px] text-brand-yellow font-bold">Safalta Ka Sankalp</span>
-            </div>
+            <span className="block h-[2.5px] w-full bg-[#E11D24] rounded-full mt-1" aria-hidden="true" />
           </div>
           <button
             type="button"
@@ -1487,7 +1504,7 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
           >
             <div className="flex items-center gap-3">
               <Zap className="w-4 h-4" />
-              <span>RANKEX Command Centre</span>
+              <span><span className="text-[#E11D23] font-black">RANK</span><span className={activeMenu === 'rankx-desk' ? 'text-brand-navy font-black' : 'text-white font-black'}>E</span><span className="text-[#E11D23] font-black">X</span> Command Centre</span>
             </div>
             <span className="text-[9px] bg-purple-500 text-white font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider">
               160M
@@ -1666,6 +1683,21 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
           </button>
 
           <button
+            onClick={() => setActiveMenu('enquiries')}
+            className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl transition ${
+              activeMenu === 'enquiries' ? 'bg-brand-yellow text-brand-navy shadow font-black' : 'text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <PhoneCall className="w-4 h-4 text-amber-400" />
+              <span>Callback Enquiries</span>
+            </div>
+            <span className="text-[9px] bg-amber-500 text-brand-navy font-black px-1.5 py-0.2 rounded uppercase">
+              LEADS
+            </span>
+          </button>
+
+          <button
             onClick={() => setActiveMenu('faculty')}
             className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl transition ${
               activeMenu === 'faculty' ? 'bg-brand-yellow text-brand-navy shadow' : 'text-slate-300 hover:bg-white/10'
@@ -1749,13 +1781,13 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 p-4 sm:p-8 lg:p-10 overflow-y-auto">
+      <main className="flex-1 min-w-0 w-full p-4 sm:p-6 lg:p-10 overflow-y-auto">
         
         {/* Top Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-8 border-b border-slate-200 gap-4">
           <div>
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-              Rankers Path Institutional Management ERP
+              RankersPath Institutional Management ERP
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 capitalize">
               {activeMenu === 'payments' ? 'Fee Collection & Cashfree PG Reconciliation Audit' :
@@ -2417,7 +2449,7 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
                   {/* Credentials Highlight Card */}
                   <div className="bg-gradient-to-br from-slate-900 to-[#0B1B3D] text-white p-5 rounded-2xl space-y-3 border border-amber-400/30 shadow-lg">
                     <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                      <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider">Rankers Path Student Credentials</span>
+                      <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider">RankersPath Student Credentials</span>
                       <span className="text-[10px] text-slate-300 font-mono">Indore Campus</span>
                     </div>
 
@@ -2463,7 +2495,7 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
                       <button
                         type="button"
                         onClick={() => {
-                          const creds = `🎓 Rankers Path - Student Portal Credentials\nName: ${createdStudentResult.student.fullName}\nPortal: https://rankerspath.co.in\nLogin Email: ${createdStudentResult.student.email}\nPassword: ${createdStudentResult.plainPassword}\nTarget: ${createdStudentResult.student.targetStream} (${createdStudentResult.student.targetClass})\nHelpline: +91 9131435511`;
+                          const creds = `🎓 RankersPath - Student Portal Credentials\nName: ${createdStudentResult.student.fullName}\nPortal: https://rankerspath.co.in\nLogin Email: ${createdStudentResult.student.email}\nPassword: ${createdStudentResult.plainPassword}\nTarget: ${createdStudentResult.student.targetStream} (${createdStudentResult.student.targetClass})\nHelpline: +91 9131435511`;
                           handleCopyText(creds, 'Credentials copied to clipboard!');
                         }}
                         className="py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition"
@@ -2765,8 +2797,15 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
             newQuestion={newQuestion}
             setNewQuestion={setNewQuestion}
             handleAddQuestion={handleAddQuestion}
+            onQuestionsUploaded={async () => {
+              const qRes = await adminApi.getQuestions();
+              if (qRes?.success) setQuestions(qRes.data || []);
+            }}
           />
         )}
+
+        {/* VIEW 5B: Website Callback Enquiries Desk */}
+        {activeMenu === 'enquiries' && <EnquiriesDesk />}
 
         {/* VIEW 6: Website Dynamic CMS */}
         {activeMenu === 'cms' && (
@@ -2813,7 +2852,7 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Institute Inspiring Quote (Hero)</label>
                 <input
                   type="text"
-                  value={cmsData.instituteQuote || 'Student aur parents ka vishwas — Rankers Path banaye har baccha khaas'}
+                  value={cmsData.instituteQuote || 'Student aur parents ka vishwas — RankersPath banaye har baccha khaas'}
                   onChange={(e) => setCmsData({ ...cmsData, instituteQuote: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium italic"
                 />
@@ -4407,7 +4446,7 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
                     <Receipt className="w-5 h-5 text-brand-yellow" />
                     <h3 className="text-lg font-black text-white">Official Institute Fee Receipt</h3>
                   </div>
-                  <p className="text-xs text-brand-yellow mt-0.5">Rankerspath Educational Pvt. Ltd. &bull; GST Valid</p>
+                  <p className="text-xs text-brand-yellow mt-0.5">RankersPath Educational Pvt. Ltd. &bull; GST Valid</p>
                 </div>
                 <button
                   onClick={() => setSelectedReceipt(null)}
@@ -4422,7 +4461,7 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
                 {/* Institute Header */}
                 <div className="text-center pb-4 border-b border-slate-200 space-y-1">
                   <h4 className="text-base font-black text-slate-900 uppercase tracking-wide">
-                    RANKERS PATH EDUCATIONAL INSTITUTE
+                    RANKERSPATH EDUCATIONAL INSTITUTE
                   </h4>
                   <p className="text-[11px] text-slate-500">
                     HQ City Walk, Block A, 129, Scheme No. 54, Near Satya Sai Square, Vijay Nagar, Indore - 452010
@@ -4465,8 +4504,8 @@ _Safalta Ka Sankalp • Rankers Path, Indore_`;
                 </div>
 
                 {/* Fee Particulars Table */}
-                <div className="rounded-xl border border-slate-200 overflow-hidden">
-                  <table className="w-full text-left">
+                <div className="rounded-xl border border-slate-200 overflow-x-auto">
+                  <table className="w-full text-left min-w-[360px]">
                     <thead className="bg-slate-100 text-slate-600 font-extrabold text-[11px] uppercase">
                       <tr>
                         <th className="p-3">Fee Particulars</th>

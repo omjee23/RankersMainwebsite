@@ -348,10 +348,14 @@ async function getRSATCommandCenterData(req, res, next) {
       const hasScheduled = !!(reg.scheduledSlot && (reg.scheduledSlot.date || reg.scheduledSlot.mode));
       const hasAttempted = !!submission;
       const score = submission ? (submission.score !== undefined ? submission.score : 0) : null;
-      const totalMarks = submission ? (submission.totalMarks || 120) : null;
-      const accuracy = submission ? (submission.accuracyPercentage || 0) : null;
+      const totalMarks = submission ? (submission.maxMarks || submission.totalMarks || 120) : null;
+      const attemptedQs = submission ? ((submission.correctCount || 0) + (submission.incorrectCount || 0)) : 0;
+      const accuracy = submission
+        ? (submission.accuracyPercentage ?? (attemptedQs > 0 ? Math.round(((submission.correctCount || 0) / attemptedQs) * 100) : 0))
+        : null;
+      const pct = submission ? (submission.percentage ?? submission.scorePercentage ?? 0) : 0;
       const scholarship = submission?.scholarshipPercent || reg.scholarshipPercent || 0;
-      const hasPassed = (scholarship >= 25) || (submission && submission.scorePercentage >= 40);
+      const hasPassed = (scholarship >= 25) || (pct >= 40);
       const isEnrolled = !!(admission && admission.status === 'APPROVED');
 
       if (hasScheduled) scheduledCount++;
@@ -394,7 +398,7 @@ async function getRSATCommandCenterData(req, res, next) {
           score,
           totalMarks,
           accuracy,
-          scorePercentage: submission.scorePercentage || 0,
+          scorePercentage: pct,
           scholarshipPercent: scholarship,
           submittedAt: submission.submittedAt || submission.createdAt
         } : null,

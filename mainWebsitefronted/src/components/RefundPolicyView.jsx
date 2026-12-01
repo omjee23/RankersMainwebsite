@@ -74,7 +74,7 @@ export default function RefundPolicyView({ onBack, onOpenEnquiry }) {
             </h1>
 
             <p className="text-sm sm:text-base text-slate-300 max-w-3xl leading-relaxed">
-              <strong>Rankerspath Educational Pvt. Ltd.</strong> works in a completely transparent manner. Our refund and transfer policy ensures that all student withdrawal requests, fee calculations, and inter-branch transfers are processed fairly, systematically, and without ambiguity.
+              <strong>RankersPath Educational Pvt. Ltd.</strong> works in a completely transparent manner. Our refund and transfer policy ensures that all student withdrawal requests, fee calculations, and inter-branch transfers are processed fairly, systematically, and without ambiguity.
             </p>
 
             <div className="pt-2 flex flex-wrap items-center gap-4 text-xs text-slate-300">
@@ -157,7 +157,7 @@ export default function RefundPolicyView({ onBack, onOpenEnquiry }) {
                   'Registration Fee is NOT refundable under any circumstances whatsoever.',
                   'Admission Fee is NOT refundable if refund application is submitted after the Batch Start Date.',
                   'Short Term Classroom Course Fee / Test Series Fee is NOT refundable under any circumstances whatsoever.',
-                  'Fee paid towards Admission Cum Scholarship Test (ACST), RANKERS PATH & Instant Admission cum Scholarship Test (iACST) is NOT refundable under any circumstances whatsoever.'
+                  'Fee paid towards Admission Cum Scholarship Test (ACST), RANKERSPATH & Instant Admission cum Scholarship Test (iACST) is NOT refundable under any circumstances whatsoever.'
                 ].map((rule, idx) => (
                   <div key={idx} className="flex items-start gap-2 bg-rose-50/70 p-3 rounded-xl border border-rose-100 text-xs text-rose-900 font-medium">
                     <XCircle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />

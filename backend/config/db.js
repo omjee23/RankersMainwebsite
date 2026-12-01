@@ -144,7 +144,8 @@ const collections = {
   gallery: new Collection('gallery'),
   feeSettings: new Collection('fee_settings'),
   attendance: new Collection('attendance'),
-  testimonials: new Collection('testimonials')
+  testimonials: new Collection('testimonials'),
+  enquiries: new Collection('enquiries')
 };
 
 // Auto-seed initial defaults if empty
