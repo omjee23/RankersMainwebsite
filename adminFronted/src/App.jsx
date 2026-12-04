@@ -8,7 +8,6 @@ import {
   Globe,
   Download,
   LogOut,
-  QrCode,
   CheckCircle2,
   AlertCircle,
   Plus,
@@ -168,10 +167,6 @@ export default function App() {
   const [forgotError, setForgotError] = useState('');
   const [forgotSuccess, setForgotSuccess] = useState('');
   const [forgotCountdown, setForgotCountdown] = useState(0);
-
-  // QR Attendance Input
-  const [scanRollNumber, setScanRollNumber] = useState('');
-  const [scanResult, setScanResult] = useState(null);
 
   // New Question Form
   const [newQuestion, setNewQuestion] = useState({
@@ -1021,13 +1016,6 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
     setLoginError('');
   };
 
-  const handleScanAttendance = async (e) => {
-    e.preventDefault();
-    if (!scanRollNumber) return;
-    const res = await adminApi.scanAttendance(scanRollNumber);
-    setScanResult(res);
-  };
-
   const handleAddQuestion = async (e) => {
     e.preventDefault();
     const res = await adminApi.createQuestion(newQuestion);
@@ -1053,11 +1041,25 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
     }
   };
 
+  const [cmsSaving, setCmsSaving] = useState(false);
+  const [cmsFeedback, setCmsFeedback] = useState(null);
+
   const handleSaveCMS = async (e) => {
     e.preventDefault();
-    const res = await adminApi.updateCMS(cmsData);
-    if (res.success) {
-      alert('Website CMS updated successfully! Changes reflect on the live website immediately.');
+    setCmsSaving(true);
+    setCmsFeedback(null);
+    try {
+      const res = await adminApi.updateCMS(cmsData);
+      if (res && res.success) {
+        if (res.data) setCmsData(res.data);
+        setCmsFeedback({ ok: true, message: res.message || 'Website CMS updated successfully! Changes reflect on the live website immediately.' });
+      } else {
+        setCmsFeedback({ ok: false, message: res?.message || 'Failed to update CMS. Please re-login and try again.' });
+      }
+    } catch (err) {
+      setCmsFeedback({ ok: false, message: err?.message || 'Error saving CMS.' });
+    } finally {
+      setCmsSaving(false);
     }
   };
 
@@ -1519,16 +1521,6 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
           >
             <Users className="w-4 h-4" />
             <span>Student Management</span>
-          </button>
-
-          <button
-            onClick={() => setActiveMenu('centres')}
-            className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl transition ${
-              activeMenu === 'centres' ? 'bg-brand-yellow text-brand-navy shadow' : 'text-slate-300 hover:bg-white/10'
-            }`}
-          >
-            <QrCode className="w-4 h-4" />
-            <span>RANKEX Venues &amp; Attendance</span>
           </button>
 
           {/* BIOMETRIC CLASSROOM ATTENDANCE & FINGERPRINT DESK */}
@@ -2652,64 +2644,6 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
           </div>
         )}
 
-        {/* VIEW 3: RankX Venues & QR Attendance Scanner */}
-        {activeMenu === 'centres' && (
-          <div className="mt-8 space-y-8 animate-in fade-in">
-            {/* Instant QR Attendance Scanner Card */}
-            <div className="bg-gradient-to-r from-brand-navy to-brand-navyCard text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-brand-yellow/30">
-              <h3 className="text-xl font-extrabold text-brand-yellow flex items-center gap-2">
-                <QrCode className="w-6 h-6" />
-                <span>Invigilator Rapid QR &bull; Roll Number Attendance Scanner</span>
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl">
-                Scan the QR code on the candidate's Admit Card using mobile camera or enter their Roll Number manually to mark instant offline attendance.
-              </p>
-
-              <form onSubmit={handleScanAttendance} className="mt-6 flex flex-col sm:flex-row gap-3 max-w-xl">
-                <input
-                  type="text"
-                  placeholder="e.g. RPX-2026-0001"
-                  value={scanRollNumber}
-                  onChange={(e) => setScanRollNumber(e.target.value)}
-                  className="flex-1 px-4 py-3 rounded-xl bg-white text-slate-900 font-mono font-bold text-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow"
-                />
-                <button
-                  type="submit"
-                  className="px-6 py-3 bg-brand-yellow hover:bg-[#e6a500] text-brand-navy font-black text-sm rounded-xl shadow transition"
-                >
-                  Verify &amp; Mark Present
-                </button>
-              </form>
-
-              {scanResult && (
-                <div className="mt-4 p-4 rounded-xl bg-white/10 border border-white/20 text-xs font-bold text-emerald-300">
-                  {scanResult.message}
-                </div>
-              )}
-            </div>
-
-            {/* Centres List */}
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
-              <h3 className="text-lg font-extrabold text-slate-900">Configured Examination Centres (Indore)</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {(stats?.centres || []).map(c => (
-                  <div key={c.id} className="p-5 rounded-2xl border border-slate-200 space-y-3">
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                      Active Centre
-                    </span>
-                    <h4 className="text-base font-extrabold text-slate-900">{c.name}</h4>
-                    <p className="text-xs text-slate-500 leading-relaxed">{c.address}</p>
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold">
-                      <span className="text-slate-500">Capacity: {c.capacity}</span>
-                      <span className="text-brand-yellowDark">Registered: {c.registeredCount || 0}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* VIEW 4: Offline Marks Uploader */}
         {activeMenu === 'marks' && (
           <div className="mt-8 space-y-6 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm animate-in fade-in">
@@ -2818,12 +2752,26 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
             </div>
 
             <form onSubmit={handleSaveCMS} className="space-y-4 max-w-2xl">
+              {cmsFeedback && (
+                <div
+                  className={`p-3.5 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                    cmsFeedback.ok
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-rose-50 border-rose-200 text-rose-700'
+                  }`}
+                >
+                  {cmsFeedback.ok ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />}
+                  <span>{cmsFeedback.message}</span>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Top Announcement Banner</label>
                 <input
                   type="text"
-                  value={cmsData.bannerNotice || ''}
+                  value={cmsData.bannerNotice ?? ''}
                   onChange={(e) => setCmsData({ ...cmsData, bannerNotice: e.target.value })}
+                  placeholder="Admissions Open for NEET & IIT-JEE 2026-27..."
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium"
                 />
               </div>
@@ -2832,8 +2780,9 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Next Batch Start Date</label>
                 <input
                   type="text"
-                  value={cmsData.nextBatchDate || '24 June 2026'}
+                  value={cmsData.nextBatchDate ?? ''}
                   onChange={(e) => setCmsData({ ...cmsData, nextBatchDate: e.target.value })}
+                  placeholder="e.g. 24 June 2026"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-brand-navy"
                 />
               </div>
@@ -2842,8 +2791,9 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Dropper Batch Alert Headline</label>
                 <input
                   type="text"
-                  value={cmsData.dropperBatchAlert || ''}
+                  value={cmsData.dropperBatchAlert ?? ''}
                   onChange={(e) => setCmsData({ ...cmsData, dropperBatchAlert: e.target.value })}
+                  placeholder="e.g. NEET Dropper Batch starting soon..."
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium"
                 />
               </div>
@@ -2852,53 +2802,68 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Institute Inspiring Quote (Hero)</label>
                 <input
                   type="text"
-                  value={cmsData.instituteQuote || 'Student aur parents ka vishwas — RankersPath banaye har baccha khaas'}
+                  value={cmsData.instituteQuote ?? ''}
                   onChange={(e) => setCmsData({ ...cmsData, instituteQuote: e.target.value })}
+                  placeholder="e.g. Student aur parents ka vishwas — RankersPath banaye har baccha khaas"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium italic"
                 />
               </div>
 
               {/* Course Fee Structure Controls */}
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-                <p className="text-xs font-black uppercase text-slate-900 tracking-wider">Courses / FEE Display Settings</p>
+                <p className="text-xs font-black uppercase text-slate-900 tracking-wider">Courses / FEE Display Settings (Syncs with Courses CMS)</p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">JEE (Main+Adv) Fee</label>
                     <input
                       type="text"
-                      value={cmsData.jeeFee || '₹1,10,000 / Year'}
+                      value={cmsData.jeeFee ?? ''}
                       onChange={(e) => setCmsData({ ...cmsData, jeeFee: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-brand-navy"
+                      placeholder="₹1,10,000 / Year"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-brand-navy bg-white"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">NEET (Medical) Fee</label>
                     <input
                       type="text"
-                      value={cmsData.neetFee || '₹1,05,000 / Year'}
+                      value={cmsData.neetFee ?? ''}
                       onChange={(e) => setCmsData({ ...cmsData, neetFee: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-brand-navy"
+                      placeholder="₹1,05,000 / Year"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-brand-navy bg-white"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Foundation (9th-10th) Fee</label>
                     <input
                       type="text"
-                      value={cmsData.foundationFee || '₹55,000 / Year'}
+                      value={cmsData.foundationFee ?? ''}
                       onChange={(e) => setCmsData({ ...cmsData, foundationFee: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-brand-navy"
+                      placeholder="₹55,000 / Year"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-brand-navy bg-white"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Primary Helpline</label>
                   <input
                     type="text"
-                    value={cmsData.helplinePhone || '9131435511'}
+                    value={cmsData.helplinePhone ?? ''}
                     onChange={(e) => setCmsData({ ...cmsData, helplinePhone: e.target.value })}
+                    placeholder="9131435511"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Secondary Phone</label>
+                  <input
+                    type="text"
+                    value={cmsData.secondaryPhone ?? ''}
+                    onChange={(e) => setCmsData({ ...cmsData, secondaryPhone: e.target.value })}
+                    placeholder="7974546310"
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-mono"
                   />
                 </div>
@@ -2906,18 +2871,41 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">WhatsApp Number</label>
                   <input
                     type="text"
-                    value={cmsData.whatsappNumber || '919131435511'}
+                    value={cmsData.whatsappNumber ?? ''}
                     onChange={(e) => setCmsData({ ...cmsData, whatsappNumber: e.target.value })}
+                    placeholder="919131435511"
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Campus Contact Email</label>
+                  <input
+                    type="email"
+                    value={cmsData.email ?? ''}
+                    onChange={(e) => setCmsData({ ...cmsData, email: e.target.value })}
+                    placeholder="info@rankerspath.in"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium"
                   />
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Campus Address (Footer &amp; Contact)</label>
+                <input
+                  type="text"
+                  value={cmsData.address ?? ''}
+                  onChange={(e) => setCmsData({ ...cmsData, address: e.target.value })}
+                  placeholder="HQ City Walk, Block A, 129, Scheme No. 54, Vijay Nagar, Indore"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium"
+                />
+              </div>
+
               <button
                 type="submit"
-                className="px-6 py-3.5 bg-brand-navy hover:bg-brand-navyLight text-brand-yellow font-black text-xs uppercase rounded-xl shadow transition"
+                disabled={cmsSaving}
+                className="px-6 py-3.5 bg-brand-navy hover:bg-brand-navyLight text-brand-yellow font-black text-xs uppercase rounded-xl shadow transition disabled:opacity-60"
               >
-                Save &amp; Update Live Website
+                {cmsSaving ? 'Saving Changes...' : 'Save & Update Live Website'}
               </button>
             </form>
           </div>

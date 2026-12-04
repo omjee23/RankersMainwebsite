@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Phone, User, LogOut, Menu, X, Home, MapPin, Award, CheckCircle2, ChevronDown, CreditCard } from 'lucide-react';
 import RankersPathLogo, { RankersPathBrandLogo } from './RankersPathLogo';
+import RsatLogo, { RsatBrandText } from './RsatLogo';
 
 export default function Navbar({
   user,
@@ -19,6 +20,7 @@ export default function Navbar({
   onOpenTeam,
   onOpenRefundPolicy,
   onOpenAdmission,
+  onOpenTestSeries,
   onOpenCoursePage,
   onOpenCashfreePortal,
   activeTab,
@@ -175,6 +177,22 @@ export default function Navbar({
                   <div className="border-t border-slate-100 my-1" />
 
                   <a
+                    href="/iit-jee/dropper/test-series"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setCoursesDropdownOpen(false);
+                      if (onOpenTestSeries) onOpenTestSeries();
+                    }}
+                    className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-amber-50 hover:text-brand-navy flex items-center justify-between transition cursor-pointer"
+                  >
+                    <div>
+                      <span className="block text-slate-900 font-extrabold">Dropper &amp; AITS Test Series</span>
+                      <span className="text-[10px] text-slate-500 font-normal">IIT-JEE / NEET NTA CBT Pass</span>
+                    </div>
+                    <span className="text-[10px] bg-brand-navy text-brand-yellow px-1.5 py-0.5 rounded font-black">NEW</span>
+                  </a>
+
+                  <a
                     href="/courses"
                     onClick={(e) => {
                       setCoursesDropdownOpen(false);
@@ -190,18 +208,18 @@ export default function Navbar({
             </div>
 
             <a
-              href="/admissions"
+              href="/iit-jee/dropper/test-series"
               onClick={(e) => {
                 e.preventDefault();
-                if (onOpenAdmission) onOpenAdmission();
+                if (onOpenTestSeries) onOpenTestSeries();
               }}
               className={`transition hover:border-b-2 hover:border-brand-yellow pb-1 font-black whitespace-nowrap cursor-pointer ${
-                activeTab === 'admission'
-                  ? 'text-brand-yellowDark border-b-2 border-brand-yellow'
+                activeTab === 'test-series'
+                  ? 'text-brand-navy border-b-2 border-brand-yellow'
                   : 'hover:text-brand-yellowDark'
               }`}
             >
-              ADMISSION FORM
+              TEST SERIES
             </a>
 
             {/* Dropdown for ABOUT US (About RankersPath, Faculty Team, Rankers & Reviews) */}
@@ -312,19 +330,18 @@ export default function Navbar({
               CONTACT
             </a>
 
-            {/* RSAT NAV LINK */}
+            {/* RSAT NAV LINK WITH OFFICIAL LOGO */}
             <a
               href="/rsat-portal"
               onClick={(e) => { e.preventDefault(); onOpenRSAT(); }}
-              className={`px-3 py-1.5 rounded-lg font-black text-xs uppercase tracking-wider transition shadow-sm whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg border transition shadow-xs whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'rsat-dashboard'
-                  ? 'bg-emerald-700 text-white ring-2 ring-emerald-500/60 ring-offset-1'
-                  : 'bg-emerald-600 hover:bg-emerald-700 text-white hover:scale-105 active:scale-95'
+                  ? 'bg-emerald-50/90 border-emerald-500 ring-2 ring-emerald-500/50'
+                  : 'bg-white hover:bg-slate-50 border-slate-200/90 hover:border-emerald-500 transform hover:scale-105 active:scale-95'
               }`}
-              title="RSAT — Scholarship Exam (Online CBT & Offline)"
+              title="RSAT — Rankers Scholastic Aptitude Test (Online CBT & Offline)"
             >
-              <Award className="w-3.5 h-3.5 text-brand-yellow" />
-              <span>RSAT</span>
+              <RsatLogo className="h-6 w-auto" />
             </a>
 
             {/* RANKEX NAV LINK WITH OFFICIAL LOGO */}
@@ -376,6 +393,18 @@ export default function Navbar({
                 <span>STUDENT LOGIN</span>
               </button>
             )}
+
+            {/* APPLY FOR ADMISSION — LAST CTA BUTTON (RED THEME) */}
+            <button
+              type="button"
+              onClick={() => {
+                if (onOpenAdmission) onOpenAdmission();
+              }}
+              className="ml-1 px-3.5 py-1.5 rounded-lg bg-[#E11D24] hover:bg-[#be123c] text-white font-black text-[11px] xl:text-xs uppercase tracking-wider shadow-sm transition whitespace-nowrap cursor-pointer flex-shrink-0"
+              title="Apply for Classroom Admission 2026-27"
+            >
+              Apply for Admission
+            </button>
           </nav>
 
           {/* Mobile Menu Button (lg:hidden) with Quick Login / Logout */}
@@ -489,6 +518,16 @@ export default function Navbar({
                   Foundation (9th &amp; 10th)
                 </button>
               </div>
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (onOpenTestSeries) onOpenTestSeries();
+                }}
+                className="w-full mt-1.5 py-2 px-3 bg-brand-navy text-brand-yellow rounded-lg text-xs font-black text-left flex items-center justify-between"
+              >
+                <span>ALL-INDIA DROPPER TEST SERIES</span>
+                <span className="text-[10px] bg-brand-yellow text-brand-navy px-2 py-0.5 rounded-full">NEW</span>
+              </button>
             </div>
 
             {/* ABOUT US SECTION IN MOBILE MENU */}
@@ -521,12 +560,12 @@ export default function Navbar({
               </button>
             </div>
             <button
+              type="button"
               onClick={() => { setMobileMenuOpen(false); onOpenAdmission(); }}
-              className={`block w-full text-left py-2 px-3 text-sm font-black border-b border-slate-100 uppercase hover:bg-slate-50 rounded-lg ${
-                activeTab === 'admission' ? 'text-brand-yellowDark' : 'text-brand-navy'
-              }`}
+              className="w-full text-left py-2.5 px-3.5 my-1 text-xs font-black uppercase bg-[#E11D24] hover:bg-[#be123c] text-white rounded-xl shadow-xs flex items-center justify-between cursor-pointer"
             >
-              OFFICIAL ADMISSION FORM (2026-27)
+              <span>Apply for Admission (2026-27)</span>
+              <span>&rarr;</span>
             </button>
             <button
               onClick={() => { setMobileMenuOpen(false); if (onOpenCashfreePortal) onOpenCashfreePortal('REAL_GATEWAY_TEST'); }}
@@ -558,8 +597,8 @@ export default function Navbar({
                   onClick={() => { setMobileMenuOpen(false); onOpenRSAT(); }}
                   className="flex items-center gap-2 text-xs font-black uppercase text-left flex-1 min-w-0"
                 >
-                  <Award className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                  <span className="truncate">RSAT: {typeof rsatUser?.fullName === 'string' ? rsatUser.fullName.split(' ')[0] : 'ASPIRANT'}</span>
+                  <RsatLogo className="h-5 w-auto flex-shrink-0" />
+                  <span className="truncate">: {typeof rsatUser?.fullName === 'string' ? rsatUser.fullName.split(' ')[0] : 'ASPIRANT'}</span>
                 </button>
                 <button
                   onClick={() => { setMobileMenuOpen(false); onLogoutRsat(); }}
@@ -573,11 +612,11 @@ export default function Navbar({
             ) : (
               <button
                 onClick={() => { setMobileMenuOpen(false); onOpenRSAT(); }}
-                className="w-full text-left py-2.5 px-3 text-sm font-black border-b border-slate-100 uppercase hover:bg-emerald-50 rounded-lg flex items-center justify-between text-emerald-700"
+                className="w-full text-left py-2 px-3 border-b border-slate-100 uppercase hover:bg-emerald-50 rounded-lg flex items-center justify-between text-slate-800"
               >
                 <span className="flex items-center gap-2">
-                  <Award className="w-4 h-4 text-emerald-600" />
-                  <span>RSAT SCHOLARSHIP EXAM</span>
+                  <RsatLogo className="h-6 w-auto" />
+                  <span className="text-xs font-black uppercase text-slate-800">SCHOLARSHIP EXAM</span>
                 </span>
                 <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">ONLINE / OFFLINE</span>
               </button>
@@ -638,7 +677,7 @@ export default function Navbar({
                 className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-black text-xs uppercase tracking-wider text-center shadow flex items-center justify-center gap-1.5"
               >
                 <Award className="w-4 h-4 text-brand-yellow" />
-                <span>RSAT 100% SCHOLARSHIP PORTAL</span>
+                <span><RsatBrandText isDark={true} suffix="100% SCHOLARSHIP PORTAL" /></span>
               </button>
 
               {user ? (
@@ -668,9 +707,9 @@ export default function Navbar({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={() => { setMobileMenuOpen(false); onOpenAdmission(); }}
-                    className="w-full py-2.5 px-3 bg-[#DC2626] hover:bg-red-700 text-white rounded-lg font-black text-xs uppercase tracking-wider text-center shadow"
+                    className="w-full py-2.5 px-3 bg-[#E11D24] hover:bg-[#be123c] text-white rounded-lg font-black text-xs uppercase tracking-wider text-center shadow"
                   >
-                    APPLY ADMISSION
+                    APPLY FOR ADMISSION
                   </button>
                   <button
                     onClick={() => {

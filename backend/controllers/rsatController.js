@@ -2,6 +2,13 @@ const { collections } = require('../config/db');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('../middlewares/authMiddleware');
+const {
+  computeCandidateAttribution,
+  computeAdmissionAttribution,
+  syncEnrollmentAcrossExamRecords,
+  normalizeSource,
+  contactsOverlap
+} = require('../utils/enrollmentAttribution');
 
 /**
  * Get currently active RSAT Exam ID configured by Admin
@@ -304,9 +311,11 @@ async function getRSATCommandCenterData(req, res, next) {
     const { month = 'ALL' } = req.query; // 'ALL', '2026-10', '2026-09'
 
     const allRegistrations = collections.rsatRegistrations.find();
+    const allRankXRegistrations = collections.rankXRegistrations.find();
     const allExams = collections.exams.find();
     const allSubmissions = collections.examSubmissions.find();
     const allAdmissions = collections.admissions.find();
+    const allUsers = collections.users.find();
 
     // 1. Gather all available months from registrations
     const monthsSet = new Set();
@@ -338,12 +347,13 @@ async function getRSATCommandCenterData(req, res, next) {
         (reg.rollNumber && s.rollNumber === reg.rollNumber)
       );
 
-      // Find admission for this candidate
-      const admission = allAdmissions.find(a =>
-        (a.studentMobile && (a.studentMobile === reg.mobile || a.parentMobile === reg.mobile)) ||
-        (reg.email && a.email && a.email.toLowerCase() === reg.email.toLowerCase()) ||
-        (a.admissionSource === 'RSAT' && (a.studentMobile === reg.mobile || (a.officeRemarks && a.officeRemarks.includes(reg.rollNumber))))
-      );
+      // Cross-exam & enrollment attribution (RSAT / RANKEX / BOTH / DIRECT)
+      const attr = computeCandidateAttribution(reg, {
+        rsatList: allRegistrations,
+        rankxList: allRankXRegistrations,
+        admissionsList: allAdmissions,
+        usersList: allUsers
+      });
 
       const hasScheduled = !!(reg.scheduledSlot && (reg.scheduledSlot.date || reg.scheduledSlot.mode));
       const hasAttempted = !!submission;
@@ -356,7 +366,7 @@ async function getRSATCommandCenterData(req, res, next) {
       const pct = submission ? (submission.percentage ?? submission.scorePercentage ?? 0) : 0;
       const scholarship = submission?.scholarshipPercent || reg.scholarshipPercent || 0;
       const hasPassed = (scholarship >= 25) || (pct >= 40);
-      const isEnrolled = !!(admission && admission.status === 'APPROVED');
+      const isEnrolled = attr.isEnrolled;
 
       if (hasScheduled) scheduledCount++;
       if (hasAttempted) attemptedCount++;
@@ -392,7 +402,14 @@ async function getRSATCommandCenterData(req, res, next) {
         feePaid: reg.feePaid !== undefined ? reg.feePaid : 100,
         paymentStatus: reg.paymentStatus || 'PENDING',
         transactionId: reg.transactionId || '',
+        scholarshipPercent: scholarship,
         scheduledSlot: reg.scheduledSlot || null,
+        officeNotes: reg.officeNotes || '',
+        inRsat: attr.inRsat,
+        inRankx: attr.inRankx,
+        isEnrolled,
+        enrollmentSource: attr.enrollmentSource,
+        admissionSource: attr.enrollmentSource,
         examResult: submission ? {
           submissionId: submission.id,
           score,
@@ -402,13 +419,7 @@ async function getRSATCommandCenterData(req, res, next) {
           scholarshipPercent: scholarship,
           submittedAt: submission.submittedAt || submission.createdAt
         } : null,
-        enrolledInfo: isEnrolled ? {
-          admissionNo: admission.applicationNo,
-          studentId: admission.studentId,
-          batchName: admission.batchName || `${reg.stream} Achiever Batch 2026-27`,
-          centre: admission.centre || 'Vijay Nagar Main Campus',
-          enrolledAt: admission.enrolledAt || admission.updatedAt
-        } : null,
+        enrolledInfo: attr.enrolledInfo,
         registeredAt: reg.registeredAt || reg.createdAt
       };
     });
@@ -430,26 +441,57 @@ async function getRSATCommandCenterData(req, res, next) {
       createdAt: p.createdAt || '2026-09-01T00:00:00Z'
     }));
 
-    // 5. Enrolled students attributed to RSAT
-    const enrolledStudents = allAdmissions.filter(a =>
-      a.status === 'APPROVED' &&
-      (a.admissionSource === 'RSAT' ||
-       (a.officeRemarks && a.officeRemarks.toUpperCase().includes('RSAT')) ||
-       allRegistrations.some(r => r.mobile === a.studentMobile || r.mobile === a.parentMobile))
-    ).map(a => ({
-      id: a.id,
-      applicationNo: a.applicationNo,
-      studentName: `${a.firstName || ''} ${a.lastName || ''}`.trim(),
-      mobile: a.studentMobile || a.parentMobile,
-      email: a.email,
-      stream: a.stream,
-      targetClass: a.targetClass,
-      centre: a.centre || 'Vijay Nagar Main Campus',
-      studentId: a.studentId,
-      scholarshipApplied: a.scholarshipEligibility || '50% (RSAT)',
-      batchName: a.batchName || 'Achiever Batch 2026-27',
-      admissionSource: 'RSAT'
-    }));
+    // 5. Enrolled students attributed to RSAT (includes RSAT & BOTH)
+    const enrolledFromAdm = allAdmissions
+      .filter((a) => {
+        const isAdmEnrolled = a.isEnrolled || ['APPROVED', 'FEE_PAID', 'ENROLLED'].includes(String(a.status || '').toUpperCase());
+        if (!isAdmEnrolled) return false;
+        const admAttr = computeAdmissionAttribution(a, {
+          rsatList: allRegistrations,
+          rankxList: allRankXRegistrations
+        });
+        return admAttr.admissionSource === 'RSAT' || admAttr.admissionSource === 'BOTH' || admAttr.hasRsat;
+      })
+      .map((a) => {
+        const admAttr = computeAdmissionAttribution(a, {
+          rsatList: allRegistrations,
+          rankxList: allRankXRegistrations
+        });
+        return {
+          id: a.id,
+          applicationNo: a.applicationNo,
+          studentName: `${a.firstName || ''} ${a.lastName || ''}`.trim(),
+          mobile: a.studentMobile || a.parentMobile,
+          email: a.email,
+          stream: a.stream,
+          targetClass: a.targetClass,
+          centre: a.centre || 'Vijay Nagar Main Campus',
+          studentId: a.studentId,
+          scholarshipApplied: a.scholarshipEligibility || '50% (RSAT)',
+          batchName: a.batchName || 'Achiever Batch 2026-27',
+          admissionSource: admAttr.admissionSource
+        };
+      });
+
+    // Also include candidates manually marked enrolled in RSAT desk
+    const extraEnrolled = candidates
+      .filter((c) => c.isEnrolled && !enrolledFromAdm.some((e) => contactsOverlap(e, c)))
+      .map((c) => ({
+        id: c.id,
+        applicationNo: c.enrolledInfo?.admissionNo || c.rollNumber,
+        studentName: c.studentName,
+        mobile: c.mobile,
+        email: c.email,
+        stream: c.stream,
+        targetClass: c.targetClass,
+        centre: c.enrolledInfo?.centre || 'Vijay Nagar Main Campus',
+        studentId: c.enrolledInfo?.studentId || c.studentId || c.rollNumber,
+        scholarshipApplied: `${c.scholarshipPercent || 0}% (RSAT)`,
+        batchName: c.enrolledInfo?.batchName || `${c.stream} Achiever Batch 2026-27`,
+        admissionSource: c.enrollmentSource || 'RSAT'
+      }));
+
+    const enrolledStudents = [...enrolledFromAdm, ...extraEnrolled];
 
     return successResponse(res, 'RSAT Command Center data retrieved', {
       selectedMonth: month,
@@ -575,6 +617,104 @@ async function setActiveRSATPaper(req, res, next) {
   }
 }
 
+/**
+ * Admin: Update / Edit RSAT Candidate Details & Enrollment Status
+ * Endpoint: PUT /api/rsat/candidate/:id
+ */
+async function updateRSATCandidate(req, res, next) {
+  try {
+    const { id } = req.params;
+    const existing = collections.rsatRegistrations.findById(id);
+    if (!existing) {
+      return errorResponse(res, 'RSAT candidate not found', 404);
+    }
+
+    const allowedFields = [
+      'studentName',
+      'mobile',
+      'email',
+      'stream',
+      'targetClass',
+      'schoolName',
+      'rollNumber',
+      'paymentStatus',
+      'feePaid',
+      'scholarshipPercent',
+      'isEnrolled',
+      'batchName',
+      'admissionNo',
+      'officeNotes'
+    ];
+
+    const patch = {};
+    allowedFields.forEach((key) => {
+      if (req.body[key] !== undefined) {
+        patch[key] = req.body[key];
+      }
+    });
+
+    if (req.body.admissionSource !== undefined) {
+      patch.admissionSource = normalizeSource(req.body.admissionSource, 'RSAT');
+    }
+    if (patch.feePaid !== undefined) {
+      patch.feePaid = Number(patch.feePaid) || 0;
+    }
+    if (patch.scholarshipPercent !== undefined) {
+      patch.scholarshipPercent = Number(patch.scholarshipPercent) || 0;
+    }
+    if (patch.isEnrolled !== undefined) {
+      patch.isEnrolled = Boolean(patch.isEnrolled);
+      if (patch.isEnrolled && !existing.enrolledAt) {
+        patch.enrolledAt = new Date().toISOString();
+      }
+    }
+
+    const updated = collections.rsatRegistrations.findByIdAndUpdate(id, patch);
+
+    // Cross-sync enrollment & source to matching RANKEX / Admissions records
+    if (patch.isEnrolled !== undefined || patch.admissionSource !== undefined || patch.batchName !== undefined) {
+      syncEnrollmentAcrossExamRecords({
+        mobile: updated.mobile,
+        email: updated.email,
+        studentId: updated.studentId,
+        admissionNo: updated.admissionNo,
+        batchName: updated.batchName,
+        admissionSource: updated.admissionSource,
+        isEnrolled: Boolean(updated.isEnrolled)
+      });
+
+      const matchedAdmissions = collections.admissions.find().filter((a) => contactsOverlap(updated, a));
+      matchedAdmissions.forEach((a) => {
+        collections.admissions.findByIdAndUpdate(a.id, {
+          ...(updated.admissionSource ? { admissionSource: updated.admissionSource } : {}),
+          ...(patch.isEnrolled !== undefined ? { isEnrolled: patch.isEnrolled } : {})
+        });
+      });
+    }
+
+    return successResponse(res, 'RSAT candidate updated successfully', updated);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Admin: Delete RSAT Candidate Record
+ * Endpoint: DELETE /api/rsat/candidate/:id
+ */
+async function deleteRSATCandidate(req, res, next) {
+  try {
+    const { id } = req.params;
+    const removed = collections.rsatRegistrations.deleteById(id);
+    if (!removed) {
+      return errorResponse(res, 'RSAT candidate not found', 404);
+    }
+    return successResponse(res, 'RSAT candidate deleted successfully', { id });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   registerRSAT,
   getMyRSAT,
@@ -583,6 +723,8 @@ module.exports = {
   getRsatNotifications,
   getRSATCommandCenterData,
   createRSATPaper,
-  setActiveRSATPaper
+  setActiveRSATPaper,
+  updateRSATCandidate,
+  deleteRSATCandidate
 };
 

@@ -26,9 +26,16 @@ import {
   Copy,
   Check,
   Share2,
-  Send
+  Send,
+  UserPlus
 } from 'lucide-react';
 import { adminApi, MAIN_WEBSITE_URL } from '../services/adminApi';
+import {
+  ADMISSION_SOURCE_OPTIONS,
+  getSourceMeta,
+  formatCandidateForCopy,
+  copyTextToClipboard,
+} from '../utils/attributionUtils';
 
 export default function AdmissionsDesk() {
   const [admissions, setAdmissions] = useState([]);
@@ -36,6 +43,8 @@ export default function AdmissionsDesk() {
   const [searchTerm, setSearchTerm] = useState('');
   const [streamFilter, setStreamFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [copiedRowId, setCopiedRowId] = useState(null);
   
   // Selected Application for Modal
   const [selectedAdm, setSelectedAdm] = useState(null);
@@ -47,9 +56,44 @@ export default function AdmissionsDesk() {
   const [generatedCreds, setGeneratedCreds] = useState(null);
   const [generatingCreds, setGeneratingCreds] = useState(false);
   const [copiedField, setCopiedField] = useState(null);
+  const [credEmail, setCredEmail] = useState('');
+  const [credSendingEmail, setCredSendingEmail] = useState(false);
+  const [credEmailFeedback, setCredEmailFeedback] = useState(null);
+
+  // Offline / Walk-In In-Person Admission Modal State
+  const initialOfflineForm = {
+    firstName: '',
+    lastName: '',
+    studentMobile: '',
+    parentMobile: '',
+    email: '',
+    fatherName: '',
+    dob: '',
+    gender: 'Male',
+    stream: 'NEET',
+    targetClass: 'XI studying',
+    schoolName: '',
+    city: 'Indore',
+    address: '',
+    scholarshipEligibility: '0%',
+    admissionSource: 'AUTO',
+    centre: 'Vijay Nagar Main Campus',
+    counsellorName: '',
+    receiptNo: '',
+    feePaymentMode: 'Instalment',
+    amount: '',
+    officeRemarks: 'Offline in-person walk-in admission at Vijay Nagar Centre.',
+    approveImmediately: true
+  };
+  const [offlineModalOpen, setOfflineModalOpen] = useState(false);
+  const [offlineForm, setOfflineForm] = useState(initialOfflineForm);
+  const [creatingOffline, setCreatingOffline] = useState(false);
+  const [offlineError, setOfflineError] = useState('');
 
   const [officeForm, setOfficeForm] = useState({
     status: 'PENDING',
+    admissionSource: 'DIRECT',
+    email: '',
     registrationNo: '',
     receiptNo: '',
     centre: 'Vijay Nagar Main Campus',
@@ -68,7 +112,7 @@ export default function AdmissionsDesk() {
   // Load Admissions
   useEffect(() => {
     loadAdmissions();
-  }, [streamFilter, statusFilter]);
+  }, [streamFilter, statusFilter, sourceFilter]);
 
   const loadAdmissions = async () => {
     setLoading(true);
@@ -76,6 +120,7 @@ export default function AdmissionsDesk() {
       const res = await adminApi.getAdmissions({
         stream: streamFilter,
         status: statusFilter,
+        source: sourceFilter,
         search: searchTerm
       });
       if (res && res.data) {
@@ -93,11 +138,66 @@ export default function AdmissionsDesk() {
     loadAdmissions();
   };
 
+  const handleOpenOfflineModal = () => {
+    setOfflineForm(initialOfflineForm);
+    setOfflineError('');
+    setOfflineModalOpen(true);
+  };
+
+  const handleCreateOfflineAdmission = async (e) => {
+    e.preventDefault();
+    setOfflineError('');
+    if (!offlineForm.firstName.trim()) {
+      setOfflineError('Student First Name is required.');
+      return;
+    }
+    if (!offlineForm.studentMobile.trim() && !offlineForm.parentMobile.trim()) {
+      setOfflineError('Student or Parent Mobile Number is required.');
+      return;
+    }
+    if (!offlineForm.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(offlineForm.email.trim())) {
+      setOfflineError('Valid Student Email ID is mandatory so login credentials can be created.');
+      return;
+    }
+
+    setCreatingOffline(true);
+    try {
+      const res = await adminApi.createOfflineAdmission({
+        ...offlineForm,
+        portalUrl: `${MAIN_WEBSITE_URL}/`
+      });
+      if (res && res.success) {
+        setOfflineModalOpen(false);
+        await loadAdmissions();
+        if (res.generatedCredentials) {
+          setGeneratedCreds(res.generatedCredentials);
+          setCredEmail(res.generatedCredentials.email || offlineForm.email.trim());
+          setCredEmailFeedback(
+            res.generatedCredentials.emailStatusMessage
+              ? { sent: res.generatedCredentials.emailSent, message: res.generatedCredentials.emailStatusMessage }
+              : null
+          );
+          setCredentialModalOpen(true);
+        } else {
+          alert('Offline admission saved successfully!');
+        }
+      } else {
+        setOfflineError(res?.message || 'Failed to save offline admission.');
+      }
+    } catch (err) {
+      setOfflineError(err.message || 'Network error while saving admission.');
+    } finally {
+      setCreatingOffline(false);
+    }
+  };
+
   // Open Full Detail Modal
   const handleOpenDetailModal = (adm) => {
     setSelectedAdm(adm);
     setOfficeForm({
       status: adm.status || 'PENDING',
+      admissionSource: adm.admissionSource || adm.detectedExamSource || 'DIRECT',
+      email: adm.email || '',
       registrationNo: adm.registrationNo || '',
       receiptNo: adm.receiptNo || '',
       centre: adm.centre || 'Vijay Nagar Main Campus',
@@ -115,19 +215,53 @@ export default function AdmissionsDesk() {
     setIsModalOpen(true);
   };
 
+  // Copy Admission Summary
+  const handleCopyAdmission = async (adm) => {
+    const record = {
+      ...adm,
+      studentName: `${adm.firstName || ''} ${adm.lastName || ''}`.trim() || adm.studentName,
+      mobile: adm.studentMobile || adm.mobile,
+      rollNumber: adm.applicationNo || adm.registrationNo,
+      isEnrolled: Boolean(adm.studentId || adm.status === 'APPROVED' || adm.status === 'FEE_PAID'),
+      enrollmentSource: adm.admissionSource || adm.detectedExamSource || 'DIRECT',
+    };
+    const ok = await copyTextToClipboard(formatCandidateForCopy(record, 'Admission'));
+    if (ok) {
+      setCopiedRowId(adm.id);
+      setTimeout(() => setCopiedRowId((prev) => (prev === adm.id ? null : prev)), 1800);
+    }
+  };
+
   // Save Office Processing Details
   const handleSaveOfficeDetails = async (e) => {
     e.preventDefault();
     if (!selectedAdm) return;
     setSavingOffice(true);
     try {
-      const res = await adminApi.updateAdmission(selectedAdm.id, officeForm);
+      const res = await adminApi.updateAdmission(selectedAdm.id, {
+        ...officeForm,
+        portalUrl: `${MAIN_WEBSITE_URL}/`
+      });
       if (res && res.success) {
+        const updatedRecord = res.data ? { ...selectedAdm, ...officeForm, ...res.data } : { ...selectedAdm, ...officeForm };
         setAdmissions(prev =>
-          prev.map(item => item.id === selectedAdm.id ? { ...item, ...officeForm } : item)
+          prev.map(item => item.id === selectedAdm.id ? updatedRecord : item)
         );
-        setSelectedAdm(prev => ({ ...prev, ...officeForm }));
+        setSelectedAdm(updatedRecord);
         setIsModalOpen(false);
+        if (res.generatedCredentials) {
+          setGeneratedCreds(res.generatedCredentials);
+          setCredEmail(res.generatedCredentials.email || updatedRecord.email || '');
+          setCredEmailFeedback(
+            res.generatedCredentials.email
+              ? {
+                  sent: Boolean(res.generatedCredentials.emailSent),
+                  message: res.generatedCredentials.emailStatusMessage || 'Credentials generated!'
+                }
+              : null
+          );
+          setCredentialModalOpen(true);
+        }
       } else {
         alert(res?.message || 'Error updating record');
       }
@@ -138,54 +272,96 @@ export default function AdmissionsDesk() {
     }
   };
 
-  // Quick Status Update
+  // Quick Status Update (Auto-creates & emails credentials when set to APPROVED)
   const handleQuickStatusChange = async (id, newStatus) => {
     try {
-      const res = await adminApi.updateAdmission(id, { status: newStatus });
+      const res = await adminApi.updateAdmission(id, {
+        status: newStatus,
+        portalUrl: `${MAIN_WEBSITE_URL}/`
+      });
       if (res && res.success) {
         setAdmissions(prev =>
-          prev.map(item => item.id === id ? { ...item, status: newStatus } : item)
+          prev.map(item =>
+            item.id === id
+              ? { ...item, ...(res.data || {}), status: newStatus }
+              : item
+          )
         );
+        if (res.generatedCredentials) {
+          setGeneratedCreds(res.generatedCredentials);
+          setCredEmail(res.generatedCredentials.email || '');
+          setCredEmailFeedback(
+            res.generatedCredentials.email
+              ? {
+                  sent: Boolean(res.generatedCredentials.emailSent),
+                  message: res.generatedCredentials.emailStatusMessage || 'Credentials generated!'
+                }
+              : null
+          );
+          setCredentialModalOpen(true);
+        }
+      } else {
+        alert(res?.message || 'Failed to update status');
       }
     } catch (err) {
       console.error('Quick status update failed:', err);
     }
   };
 
-  // Generate Student Credentials (Rankers@XXXX)
-  const handleGenerateCredentials = async (adm) => {
-    if (adm.studentId) {
+  // Generate Student Credentials (Rankers@XXXX + Random Password)
+  const handleGenerateCredentials = async (adm, regeneratePassword = false) => {
+    if (adm.studentId && !regeneratePassword) {
       setGeneratedCreds({
         admissionId: adm.id,
         applicationNo: adm.applicationNo,
         studentId: adm.studentId,
-        password: adm.studentPassword || `Rankers#${adm.studentId.replace(/\D/g, '') || '2026'}`,
+        password: adm.studentPassword || 'Updated by Student (click Regenerate for new random password)',
         studentName: `${adm.firstName} ${adm.lastName}`.trim(),
         mobile: adm.studentMobile || adm.parentMobile,
+        email: adm.email || '',
         stream: adm.stream,
         targetClass: adm.targetClass,
         centre: adm.centre
       });
+      setCredEmail(adm.email || '');
+      setCredEmailFeedback(null);
       setCredentialModalOpen(true);
       return;
     }
 
     const studentFullName = `${adm.firstName} ${adm.lastName}`.trim();
-    if (!window.confirm(`Generate official Student ID (Rankers@XXXX) and Password to enrol ${studentFullName}?`)) {
+    const confirmMsg = regeneratePassword
+      ? `Generate a NEW random password for ${studentFullName} (${adm.studentId}) and send login details?`
+      : `Approve & generate Student ID (Rankers@XXXX) + Random Password for ${studentFullName}?`;
+    if (!window.confirm(confirmMsg)) {
       return;
     }
 
     setGeneratingCreds(true);
     try {
-      const res = await adminApi.generateStudentCredentials(adm.id);
+      const res = await adminApi.generateStudentCredentials(adm.id, {
+        email: (regeneratePassword ? credEmail : adm.email) || '',
+        regeneratePassword,
+        portalUrl: `${MAIN_WEBSITE_URL}/`
+      });
       if (res && res.success) {
         setGeneratedCreds(res.data);
+        setCredEmail(res.data.email || adm.email || '');
+        if (res.data.email) {
+          setCredEmailFeedback({
+            sent: Boolean(res.data.emailSent),
+            message: res.data.emailStatusMessage || (res.data.emailSent ? `Details emailed to ${res.data.email}` : 'Email ready to send.')
+          });
+        } else {
+          setCredEmailFeedback(null);
+        }
         setCredentialModalOpen(true);
         // Update table list
         setAdmissions(prev => prev.map(item => item.id === adm.id ? {
           ...item,
           status: 'APPROVED',
           isEnrolled: true,
+          email: res.data.email || item.email,
           studentId: res.data.studentId,
           studentPassword: res.data.password
         } : item));
@@ -194,6 +370,7 @@ export default function AdmissionsDesk() {
             ...prev,
             status: 'APPROVED',
             isEnrolled: true,
+            email: res.data.email || prev.email,
             studentId: res.data.studentId,
             studentPassword: res.data.password
           }));
@@ -205,6 +382,50 @@ export default function AdmissionsDesk() {
       alert(err.message || 'Error generating credentials');
     } finally {
       setGeneratingCreds(false);
+    }
+  };
+
+  const handleSendCredentialsToEmail = async () => {
+    if (!generatedCreds?.admissionId) return;
+    const cleanEmail = credEmail.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setCredEmailFeedback({ sent: false, message: 'Please enter a valid student email address first.' });
+      return;
+    }
+
+    setCredSendingEmail(true);
+    try {
+      const res = await adminApi.sendStudentCredentialsEmail(generatedCreds.admissionId, {
+        email: cleanEmail,
+        portalUrl: `${MAIN_WEBSITE_URL}/`
+      });
+      if (!res?.success && String(res?.message || '').includes('API route not found')) {
+        // Fallback: save email via updateAdmission if server hasn't restarted yet
+        await adminApi.updateAdmission(generatedCreds.admissionId, { email: cleanEmail });
+        setGeneratedCreds(prev => prev ? { ...prev, email: cleanEmail } : prev);
+        setAdmissions(prev => prev.map(item => item.id === generatedCreds.admissionId ? { ...item, email: cleanEmail } : item));
+        setCredEmailFeedback({
+          sent: false,
+          message: 'Email saved on record, but backend server needs restart (./run_all.sh) for direct Send Email. Use Email App below meanwhile.'
+        });
+        return;
+      }
+      const sent = Boolean(res?.data?.emailSent);
+      setCredEmailFeedback({
+        sent,
+        message: res?.message || (sent ? `Details emailed to ${cleanEmail}` : 'Could not send via SMTP.')
+      });
+      if (res?.success) {
+        setGeneratedCreds(prev => prev ? { ...prev, email: cleanEmail } : prev);
+        setAdmissions(prev => prev.map(item => item.id === generatedCreds.admissionId ? { ...item, email: cleanEmail } : item));
+        if (selectedAdm && selectedAdm.id === generatedCreds.admissionId) {
+          setSelectedAdm(prev => ({ ...prev, email: cleanEmail }));
+        }
+      }
+    } catch (err) {
+      setCredEmailFeedback({ sent: false, message: err?.message || 'Failed sending email.' });
+    } finally {
+      setCredSendingEmail(false);
     }
   };
 
@@ -264,6 +485,7 @@ export default function AdmissionsDesk() {
       '10th Grade Maths',
       'Board of Exam',
       'Scholarship Eligibility',
+      'Admission Source',
       'How they knew RP',
       'Office Reg No',
       'Office Receipt No',
@@ -311,6 +533,7 @@ export default function AdmissionsDesk() {
       item.gradeMaths || '',
       item.examBoard || '',
       item.scholarshipEligibility || '',
+      item.admissionSource || item.detectedExamSource || 'DIRECT',
       item.source || '',
       item.registrationNo || '',
       item.receiptNo || '',
@@ -454,6 +677,19 @@ export default function AdmissionsDesk() {
             <option value="REJECTED">Rejected</option>
           </select>
 
+          {/* Admission Source Filter */}
+          <select
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value)}
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+          >
+            <option value="ALL">All Sources</option>
+            <option value="RSAT">Via RSAT</option>
+            <option value="RANKEX">Via RANKEX</option>
+            <option value="BOTH">RSAT + RANKEX</option>
+            <option value="DIRECT">Direct / Normal</option>
+          </select>
+
           {/* Refresh */}
           <button
             onClick={loadAdmissions}
@@ -461,6 +697,17 @@ export default function AdmissionsDesk() {
             title="Refresh List"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+
+          {/* IN-PERSON / OFFLINE ADMISSION BUTTON */}
+          <button
+            type="button"
+            onClick={handleOpenOfflineModal}
+            className="px-4 py-2 bg-brand-navy hover:bg-slate-800 text-brand-yellow rounded-xl text-xs font-black uppercase tracking-wider transition shadow flex items-center gap-2 cursor-pointer"
+            title="Create new Offline Walk-In Student Admission in person"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>+ Offline Admission</span>
           </button>
 
           {/* EXCEL EXPORT BUTTON (Requested by user) */}
@@ -488,6 +735,7 @@ export default function AdmissionsDesk() {
                 <th className="py-3 px-4">Course &amp; Class</th>
                 <th className="py-3 px-4">Contact &amp; City</th>
                 <th className="py-3 px-4">Academic &amp; Scholarship</th>
+                <th className="py-3 px-4">Admission Source</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
@@ -495,7 +743,7 @@ export default function AdmissionsDesk() {
             <tbody className="divide-y divide-slate-100">
               {filteredAdmissions.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-12 text-center text-slate-400">
+                  <td colSpan="8" className="py-12 text-center text-slate-400">
                     <FileSpreadsheet className="w-10 h-10 mx-auto mb-2 text-slate-300" />
                     <p className="font-bold text-sm">No admission applications found.</p>
                     <p className="text-xs">Applications submitted via website admission form will appear here automatically.</p>
@@ -580,6 +828,12 @@ export default function AdmissionsDesk() {
                           Parent: {adm.parentMobile}
                         </div>
                       )}
+                      {adm.email && (
+                        <div className="text-[10px] text-slate-600 flex items-center gap-1 mt-0.5 truncate max-w-[180px]" title={adm.email}>
+                          <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span className="truncate">{adm.email}</span>
+                        </div>
+                      )}
                       <div className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
                         <MapPin className="w-3 h-3 text-slate-400" />
                         <span>{adm.city || 'Indore'}, {adm.state || 'MP'}</span>
@@ -605,6 +859,28 @@ export default function AdmissionsDesk() {
                           Scholarship: {adm.scholarshipEligibility || '0%'}
                         </span>
                       </div>
+                    </td>
+
+                    {/* Admission Source Badge */}
+                    <td className="py-3 px-4">
+                      {(() => {
+                        const effectiveSource = adm.admissionSource || adm.detectedExamSource || 'DIRECT';
+                        const meta = getSourceMeta(effectiveSource);
+                        return (
+                          <div className="space-y-1">
+                            <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black ${meta.badgeClass}`}>
+                              {meta.label}
+                            </span>
+                            {adm.detectedExamSource &&
+                              adm.admissionSource &&
+                              adm.detectedExamSource !== adm.admissionSource && (
+                                <div className="text-[9px] text-slate-400 font-semibold">
+                                  Detected: {getSourceMeta(adm.detectedExamSource).label}
+                                </div>
+                              )}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     {/* Status Pill */}
@@ -645,6 +921,18 @@ export default function AdmissionsDesk() {
                         >
                           <Key className="w-3.5 h-3.5" />
                           <span className="hidden sm:inline">{adm.studentId ? 'ID' : 'Enrol'}</span>
+                        </button>
+
+                        <button
+                          onClick={() => handleCopyAdmission(adm)}
+                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition"
+                          title="Copy admission details"
+                        >
+                          {copiedRowId === adm.id ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
                         </button>
 
                         <button
@@ -829,6 +1117,32 @@ export default function AdmissionsDesk() {
                       <option value="FEE_PAID">FEE PAID</option>
                       <option value="REJECTED">REJECTED</option>
                     </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Admission Source</label>
+                    <select
+                      value={officeForm.admissionSource}
+                      onChange={(e) => setOfficeForm(prev => ({ ...prev, admissionSource: e.target.value }))}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold text-brand-navy bg-white"
+                    >
+                      {ADMISSION_SOURCE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Student Email ID</label>
+                    <input
+                      type="email"
+                      value={officeForm.email}
+                      onChange={(e) => setOfficeForm(prev => ({ ...prev, email: e.target.value }))}
+                      placeholder="student@example.com"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-semibold"
+                    />
                   </div>
 
                   <div>
@@ -1067,15 +1381,25 @@ export default function AdmissionsDesk() {
               </div>
 
               <div>
-                <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
-                  Portal Password
-                </span>
+                <div className="flex items-center justify-between mb-0.5">
+                  <span className="text-[10px] font-bold uppercase text-slate-400">
+                    Random Portal Password
+                  </span>
+                  <button
+                    type="button"
+                    disabled={generatingCreds}
+                    onClick={() => handleGenerateCredentials({ id: generatedCreds.admissionId, firstName: generatedCreds.studentName, lastName: '', studentId: generatedCreds.studentId, email: credEmail }, true)}
+                    className="text-[10px] font-black text-sky-700 hover:underline disabled:opacity-50"
+                  >
+                    {generatingCreds ? 'Generating...' : 'Regenerate Random Password'}
+                  </button>
+                </div>
                 <div className="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200 font-mono font-black text-slate-800 text-sm">
-                  <span>{generatedCreds.password}</span>
+                  <span className="truncate">{generatedCreds.password}</span>
                   <button
                     type="button"
                     onClick={() => handleCopyText(generatedCreds.password, 'pass')}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-brand-navy hover:bg-slate-50 transition"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-brand-navy hover:bg-slate-50 transition shrink-0"
                     title="Copy Password"
                   >
                     {copiedField === 'pass' ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
@@ -1087,6 +1411,49 @@ export default function AdmissionsDesk() {
                 <span>Portal Link: </span>
                 <span className="font-mono font-bold text-slate-700">{MAIN_WEBSITE_URL}/</span>
               </div>
+            </div>
+
+            {/* Email Delivery Block */}
+            <div className="mb-4 p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2 text-xs">
+              <label className="block text-[10px] font-black uppercase tracking-wider text-brand-navy">
+                Send Approval &amp; Login Details to Student Email
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="email"
+                  value={credEmail}
+                  onChange={(e) => setCredEmail(e.target.value)}
+                  placeholder="student@example.com"
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-navy"
+                />
+                <button
+                  type="button"
+                  disabled={credSendingEmail}
+                  onClick={handleSendCredentialsToEmail}
+                  className="px-3.5 py-2 rounded-xl bg-brand-navy hover:bg-[#081533] text-white font-bold text-xs flex items-center gap-1.5 shrink-0 disabled:opacity-60"
+                >
+                  <Mail className="w-3.5 h-3.5 text-brand-yellow" />
+                  <span>{credSendingEmail ? 'Sending...' : 'Send Email'}</span>
+                </button>
+              </div>
+              {credEmailFeedback && (
+                <p className={`text-[11px] font-bold ${credEmailFeedback.sent ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  {credEmailFeedback.message}
+                </p>
+              )}
+              {credEmail && credEmail.includes('@') && (
+                <a
+                  href={`mailto:${encodeURIComponent(credEmail.trim())}?subject=${encodeURIComponent(
+                    `RankersPath Admission Approved — Student ID ${generatedCreds.studentId}`
+                  )}&body=${encodeURIComponent(
+                    `Dear ${generatedCreds.studentName},\n\nCongratulations! Your admission at RankersPath (${generatedCreds.stream || ''} ${generatedCreds.targetClass || ''}) has been approved.\n\nYour Student Portal Login Credentials:\nPortal Link: ${MAIN_WEBSITE_URL}/\nRegistered Email: ${credEmail.trim()}\nStudent ID: ${generatedCreds.studentId}\nTemporary Password: ${generatedCreds.password}\n\nYou can log in with your Email or Student ID and change your password inside the portal (or use Forgot Password with Email OTP anytime).\n\nTeam RankersPath Indore`
+                  )}`}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-700 hover:underline"
+                >
+                  <Send className="w-3 h-3" />
+                  <span>Or open pre-filled email in Email App</span>
+                </a>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -1117,6 +1484,274 @@ export default function AdmissionsDesk() {
                 <span>{copiedField === 'all' ? 'Copied Full Message!' : 'Copy Full Message Text'}</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. OFFLINE / WALK-IN IN-PERSON ADMISSION MODAL */}
+      {offlineModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden my-6 flex flex-col max-h-[92vh]">
+            {/* Modal Header */}
+            <div className="bg-gradient-to-r from-brand-navy to-[#132963] px-5 sm:px-6 py-4 text-white flex items-center justify-between border-b border-brand-yellow/30 flex-shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-brand-yellow text-brand-navy flex items-center justify-center font-black">
+                  <UserPlus className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-brand-yellow block">
+                    Vijay Nagar Centre &bull; Admin Desk Intake
+                  </span>
+                  <h3 className="text-base sm:text-lg font-black text-white">
+                    Offline / In-Person Student Admission
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOfflineModalOpen(false)}
+                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                aria-label="Close offline admission modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Form Body */}
+            <form onSubmit={handleCreateOfflineAdmission} className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5 text-xs">
+              {offlineError && (
+                <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{offlineError}</span>
+                </div>
+              )}
+
+              {/* Basic Identity & Course */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">First Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={offlineForm.firstName}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, firstName: e.target.value })}
+                    placeholder="e.g. Aarav"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-navy focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Last Name</label>
+                  <input
+                    type="text"
+                    value={offlineForm.lastName}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, lastName: e.target.value })}
+                    placeholder="e.g. Sharma"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-navy focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Father&apos;s Name</label>
+                  <input
+                    type="text"
+                    value={offlineForm.fatherName}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, fatherName: e.target.value })}
+                    placeholder="Father / Guardian name"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-navy focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Student Mobile *</label>
+                  <input
+                    type="tel"
+                    required
+                    maxLength={10}
+                    value={offlineForm.studentMobile}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, studentMobile: e.target.value.replace(/\D/g, '') })}
+                    placeholder="10-digit mobile"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono focus:ring-2 focus:ring-brand-navy focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Parent Mobile</label>
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    value={offlineForm.parentMobile}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, parentMobile: e.target.value.replace(/\D/g, '') })}
+                    placeholder="Guardian mobile"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono focus:ring-2 focus:ring-brand-navy focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Student Email * (For Login)</label>
+                  <input
+                    type="email"
+                    required
+                    value={offlineForm.email}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, email: e.target.value })}
+                    placeholder="student@example.com"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-navy focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Course Stream *</label>
+                  <select
+                    value={offlineForm.stream}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, stream: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white"
+                  >
+                    <option value="NEET">NEET (UG)</option>
+                    <option value="IIT/JEE">IIT / JEE</option>
+                    <option value="Other Classes">Foundation (Class 9th / 10th)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Target Class *</label>
+                  <select
+                    value={offlineForm.targetClass}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, targetClass: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white"
+                  >
+                    <option value="XI studying">Class XI studying</option>
+                    <option value="XII studying">Class XII studying</option>
+                    <option value="XII passed (Dropper)">Class XII passed (Dropper)</option>
+                    <option value="IX studying">Class IX Foundation</option>
+                    <option value="X studying">Class X Foundation</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Source Attribution</label>
+                  <select
+                    value={offlineForm.admissionSource}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, admissionSource: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white"
+                  >
+                    <option value="AUTO">Auto-Detect (Check RSAT / RANKEX)</option>
+                    {ADMISSION_SOURCE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">School Name</label>
+                  <input
+                    type="text"
+                    value={offlineForm.schoolName}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, schoolName: e.target.value })}
+                    placeholder="School name"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-navy focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">City</label>
+                  <input
+                    type="text"
+                    value={offlineForm.city}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, city: e.target.value })}
+                    placeholder="Indore"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-navy focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Scholarship %</label>
+                  <input
+                    type="text"
+                    value={offlineForm.scholarshipEligibility}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, scholarshipEligibility: e.target.value })}
+                    placeholder="e.g. 50% or 0%"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-navy focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Office Payment & Centre Block */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Centre</label>
+                  <input
+                    type="text"
+                    value={offlineForm.centre}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, centre: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Receipt No</label>
+                  <input
+                    type="text"
+                    value={offlineForm.receiptNo}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, receiptNo: e.target.value })}
+                    placeholder="e.g. RP-OFF-101"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Fee Mode</label>
+                  <select
+                    value={offlineForm.feePaymentMode}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, feePaymentMode: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold"
+                  >
+                    <option value="Instalment">Instalment</option>
+                    <option value="One-Time / Lump Sum">One-Time / Lump Sum</option>
+                    <option value="Cash">Cash at Centre</option>
+                    <option value="UPI / Card POS">UPI / Card POS</option>
+                    <option value="DD / Cheque">DD / Cheque</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Amount Paid (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={offlineForm.amount}
+                    onChange={(e) => setOfflineForm({ ...offlineForm, amount: e.target.value })}
+                    placeholder="e.g. 25000"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Instant Enrol Toggle */}
+              <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={offlineForm.approveImmediately}
+                  onChange={(e) => setOfflineForm({ ...offlineForm, approveImmediately: e.target.checked })}
+                  className="mt-0.5 w-4 h-4 text-emerald-600 rounded"
+                />
+                <div>
+                  <span className="font-black text-emerald-950 block">
+                    Approve Immediately &amp; Generate Student Login (Rankers@XXXX + Random Password)
+                  </span>
+                  <span className="text-[11px] text-emerald-800">
+                    Walk-in admission save hote hi student portal account active ho jayega aur credentials screen + email par mil jayenge.
+                  </span>
+                </div>
+              </label>
+
+              {/* Footer Buttons */}
+              <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setOfflineModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingOffline}
+                  className="px-6 py-2.5 rounded-xl bg-brand-navy hover:bg-slate-800 text-brand-yellow font-black uppercase tracking-wider shadow-md transition disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>{creatingOffline ? 'Enrolling Student...' : 'Save Offline Admission'}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

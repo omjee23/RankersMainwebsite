@@ -19,6 +19,7 @@ import JeeAdvancedCourseView from './components/JeeAdvancedCourseView';
 import NeetUgCourseView from './components/NeetUgCourseView';
 import JeeMainCourseView from './components/JeeMainCourseView';
 import FoundationCourseView from './components/FoundationCourseView';
+import TestSeriesView from './components/TestSeriesView';
 import RSATPaymentModal from './components/RSATPaymentModal';
 import CashfreePaymentPortalModal from './components/CashfreePaymentPortalModal';
 import DigitalBoardHostModal from './components/DigitalBoardHostModal';
@@ -47,6 +48,9 @@ export const ROUTE_PATH_MAP = {
   '/courses/neet': 'course-neet-ug',
   '/courses/jee-main': 'course-jee-main',
   '/courses/foundation': 'course-foundation',
+  '/test-series': 'test-series',
+  '/iit-jee/dropper/test-series': 'test-series',
+  '/neet/test-series': 'test-series',
   '/student-dashboard': 'dashboard',
   '/dashboard': 'dashboard',
   '/rsat': 'rsat-dashboard',
@@ -67,6 +71,7 @@ export const TAB_ROUTE_MAP = {
   'course-neet-ug': '/courses/neet-ug',
   'course-jee-main': '/courses/jee-main',
   'course-foundation': '/courses/foundation',
+  'test-series': '/iit-jee/dropper/test-series',
   'dashboard': '/student-dashboard',
   'rsat-dashboard': '/rsat-portal',
   'rankx-dashboard': '/rankex-portal'
@@ -106,6 +111,7 @@ export default function App() {
   const [isRankXOpen, setIsRankXOpen] = useState(false);
   const [isRsatPaymentOpen, setIsRsatPaymentOpen] = useState(false);
   const [isCbtExamOpen, setIsCbtExamOpen] = useState(false);
+  const [isAdmissionOpen, setIsAdmissionOpen] = useState(false);
   const [activeTestId, setActiveTestId] = useState(null);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isRsatFunnelIntent, setIsRsatFunnelIntent] = useState(false);
@@ -183,7 +189,9 @@ export default function App() {
           if (el) el.scrollIntoView({ behavior: 'smooth' });
         }, 250);
       } else if (ROUTE_PATH_MAP[currentPath]) {
-        setActiveTabState(ROUTE_PATH_MAP[currentPath]);
+        const matchedTab = ROUTE_PATH_MAP[currentPath];
+        setActiveTabState(matchedTab);
+        window.history.replaceState({ tab: matchedTab }, '', currentPath);
       }
     };
 
@@ -247,7 +255,7 @@ export default function App() {
     localStorage.removeItem('rp_rsat_user');
     setRsatUser(null);
     if (activeTab === 'rsat-dashboard') {
-      setActiveTab('home');
+      setActiveTab('home', { replace: true });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -257,7 +265,7 @@ export default function App() {
     localStorage.removeItem('rp_rankx_user');
     setRankxUser(null);
     if (activeTab === 'rankx-dashboard') {
-      setActiveTab('home');
+      setActiveTab('home', { replace: true });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -305,7 +313,20 @@ export default function App() {
   };
 
   const handleOpenAdmission = () => {
-    setActiveTab('admission');
+    setIsAdmissionOpen(true);
+  };
+
+  useEffect(() => {
+    if (!isAdmissionOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setIsAdmissionOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isAdmissionOpen]);
+
+  const handleOpenTestSeries = () => {
+    setActiveTab('test-series');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -381,6 +402,7 @@ export default function App() {
         onOpenTeam={handleOpenTeam}
         onOpenRefundPolicy={handleOpenRefundPolicy}
         onOpenAdmission={handleOpenAdmission}
+        onOpenTestSeries={handleOpenTestSeries}
         onOpenCoursePage={handleOpenCoursePage}
         onOpenCashfreePortal={handleOpenCashfreePortal}
         activeTab={activeTab}
@@ -402,6 +424,7 @@ export default function App() {
               }}
             />
             <CoursesSection
+              cmsContent={cmsContent}
               onOpenEnquiry={() => {
                 const el = document.getElementById('contact');
                 if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -409,6 +432,7 @@ export default function App() {
               onOpenRSAT={() => handleOpenRSAT()}
               onOpenRankX={handleOpenRankX}
               onOpenCoursePage={handleOpenCoursePage}
+              onOpenAdmission={handleOpenAdmission}
             />
             <WhyUsSection />
             <FacultySection onOpenTeam={handleOpenTeam} />
@@ -466,6 +490,7 @@ export default function App() {
             user={user}
             onOpenRankX={handleOpenRankX}
             onOpenRSAT={(testId) => handleOpenRSAT(testId)}
+            onOpenAdmission={handleOpenAdmission}
             onOpenRsatPortal={() => {
               setActiveTab('rsat-dashboard');
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -486,15 +511,15 @@ export default function App() {
               setIsCbtExamOpen(true);
             }}
             onOpenPayment={() => setIsRsatPaymentOpen(true)}
-            onSwitchToEnrolledPortal={() => {
-              setActiveTab('dashboard');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onSwitchToEnrolledPortal={
+              user && (user.isEnrolled === true || (user.studentId && String(user.studentId).toUpperCase().startsWith('RANKERS@')))
+                ? () => {
+                    setActiveTab('dashboard');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                : null
+            }
             onOpenReschedule={() => setIsRsatPaymentOpen(true)}
-            onBackToHome={() => {
-              setActiveTab('home');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
             onLogout={handleRsatLogout}
           />
         )}
@@ -507,18 +532,6 @@ export default function App() {
               setIsCbtExamOpen(true);
             }}
             onOpenPayment={() => setIsRankXOpen(true)}
-            onSwitchToRsatPortal={() => {
-              setActiveTab('rsat-dashboard');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onSwitchToEnrolledPortal={() => {
-              setActiveTab('dashboard');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onBackToHome={() => {
-              setActiveTab('home');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
             onLogout={handleRankXLogout}
           />
         )}
@@ -606,6 +619,29 @@ export default function App() {
             onOpenRefundPolicy={handleOpenRefundPolicy}
           />
         )}
+
+        {activeTab === 'test-series' && (
+          <TestSeriesView
+            onBack={() => {
+              setActiveTab('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onBuyTestSeries={() => handleOpenCashfreePortal('TEST_SERIES_FEE')}
+            onTryDemoCbt={() => {
+              setActiveTestId('test-jee-main-mock-01');
+              setIsCbtExamOpen(true);
+            }}
+            onOpenRSAT={() => handleOpenRSAT()}
+            onOpenAdmission={handleOpenAdmission}
+            onOpenEnquiry={() => {
+              setActiveTab('home');
+              setTimeout(() => {
+                const el = document.getElementById('contact');
+                if (el) el.scrollIntoView({ behavior: 'smooth' });
+              }, 120);
+            }}
+          />
+        )}
       </main>
 
       {/* Footer */}
@@ -615,6 +651,7 @@ export default function App() {
         onOpenRSAT={() => handleOpenRSAT()}
         onOpenRefundPolicy={handleOpenRefundPolicy}
         onOpenAdmission={handleOpenAdmission}
+        onOpenTestSeries={handleOpenTestSeries}
         onOpenCoursePage={handleOpenCoursePage}
         onOpenCashfreePortal={handleOpenCashfreePortal}
         onOpenAbout={handleOpenAbout}
@@ -716,6 +753,48 @@ export default function App() {
         onClose={() => setIsDigitalBoardStudioOpen(false)}
         initialPin={boardInitialPin}
       />
+
+      {/* Apply for Admission Popup Modal */}
+      {isAdmissionOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 overscroll-contain print:static print:bg-white print:p-0 animate-in fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsAdmissionOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admission-popup-title"
+            className="bg-white rounded-3xl max-w-5xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] print:max-h-none print:shadow-none print:border-0"
+          >
+            <div className="bg-gradient-to-r from-[#09122c] via-brand-navy to-[#132557] text-white px-5 py-3.5 flex items-center justify-between gap-4 border-b border-brand-yellow/30 flex-shrink-0 print:hidden">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="px-2.5 py-0.5 rounded-full bg-brand-yellow text-brand-navy text-[10px] font-black uppercase tracking-wider flex-shrink-0">
+                  2026–27 Admissions
+                </span>
+                <h2 id="admission-popup-title" className="text-sm sm:text-base font-black text-white truncate">
+                  Apply for Classroom Admission
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAdmissionOpen(false)}
+                aria-label="Close Admission Modal"
+                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer flex-shrink-0"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="overflow-y-auto overscroll-contain flex-1 print:overflow-visible">
+              <AdmissionFormView
+                isModal={true}
+                onBack={() => setIsAdmissionOpen(false)}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Sticky Bottom Actions on Mobile */}
       {activeTab !== 'admission' && (

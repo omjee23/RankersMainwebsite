@@ -23,6 +23,19 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
+import RsatLogo, { RsatBrandText } from './RsatLogo';
+import CandidateEditModal from './CandidateEditModal';
+import {
+  getSourceMeta,
+  formatCandidateForCopy,
+  copyTextToClipboard,
+} from '../utils/attributionUtils';
+import {
+  Copy as CopyIcon,
+  Check as CheckIcon,
+  Pencil as PencilIcon,
+  Trash2 as TrashIcon,
+} from 'lucide-react';
 
 export default function RsatCommandCenterDesk() {
   const [loading, setLoading] = useState(false);
@@ -45,6 +58,9 @@ export default function RsatCommandCenterDesk() {
   const [searchTerm, setSearchTerm] = useState('');
   const [stageFilter, setStageFilter] = useState('ALL');
   const [streamFilter, setStreamFilter] = useState('ALL');
+  const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [editingCandidate, setEditingCandidate] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
 
   // Paper Designer Modals
   const [createPaperModalOpen, setCreatePaperModalOpen] = useState(false);
@@ -123,11 +139,53 @@ export default function RsatCommandCenterDesk() {
     }
   };
 
+  const handleCopyCandidate = async (candidate) => {
+    const ok = await copyTextToClipboard(formatCandidateForCopy(candidate, 'RSAT'));
+    if (ok) {
+      setCopiedId(candidate.id);
+      setTimeout(() => setCopiedId((prev) => (prev === candidate.id ? null : prev)), 1800);
+    }
+  };
+
+  const handleSaveCandidate = async (id, payload) => {
+    const res = await adminApi.updateRSATCandidate(id, payload);
+    if (!res?.success) {
+      throw new Error(res?.message || 'Failed to update RSAT candidate');
+    }
+    setEditingCandidate(null);
+    await fetchData(selectedMonth);
+  };
+
+  const handleDeleteCandidate = async (candidate) => {
+    const ok = window.confirm(
+      `Delete RSAT candidate "${candidate.studentName}" (${candidate.rollNumber || candidate.mobile || candidate.id})?`
+    );
+    if (!ok) return;
+    try {
+      const res = await adminApi.deleteRSATCandidate(candidate.id);
+      if (res?.success) {
+        await fetchData(selectedMonth);
+      } else {
+        alert(res?.message || 'Failed to delete RSAT candidate');
+      }
+    } catch (err) {
+      alert(err?.message || 'Failed to delete RSAT candidate');
+    }
+  };
+
   // Filtered candidate rows
   const filteredCandidates = useMemo(() => {
     return (data.candidates || []).filter(c => {
       if (stageFilter !== 'ALL' && c.funnelStatus !== stageFilter) return false;
       if (streamFilter !== 'ALL' && c.stream !== streamFilter) return false;
+      const isEnrolled = Boolean(c.isEnrolled || c.enrolledInfo);
+      const src = c.enrollmentSource || (isEnrolled ? 'RSAT' : '');
+      if (sourceFilter === 'ENROLLED' && !isEnrolled) return false;
+      if (sourceFilter === 'NOT_ENROLLED' && isEnrolled) return false;
+      if (sourceFilter === 'RSAT' && !(isEnrolled && src === 'RSAT')) return false;
+      if (sourceFilter === 'RANKEX' && !(isEnrolled && src === 'RANKEX')) return false;
+      if (sourceFilter === 'BOTH' && !(src === 'BOTH' || (c.inRsat && c.inRankx))) return false;
+      if (sourceFilter === 'DIRECT' && !(isEnrolled && src === 'DIRECT')) return false;
       if (searchTerm) {
         const q = searchTerm.toLowerCase();
         const mName = c.studentName?.toLowerCase().includes(q);
@@ -138,7 +196,7 @@ export default function RsatCommandCenterDesk() {
       }
       return true;
     });
-  }, [data.candidates, stageFilter, streamFilter, searchTerm]);
+  }, [data.candidates, stageFilter, streamFilter, sourceFilter, searchTerm]);
 
   // Download Master CSV Report
   const handleDownloadCSV = () => {
@@ -209,12 +267,14 @@ export default function RsatCommandCenterDesk() {
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-yellow/20 border border-brand-yellow/40 text-brand-yellow text-xs font-black uppercase tracking-wider mb-3">
-              <Award className="w-3.5 h-3.5" />
-              <span>RSAT Command Centre &bull; All-in-One Desk</span>
+            <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white shadow-sm mb-3">
+              <RsatLogo className="h-6 sm:h-7 w-auto" />
+              <span className="text-[11px] font-black uppercase tracking-wider text-brand-navy border-l border-slate-200 pl-2.5">
+                Command Centre
+              </span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-              RSAT Scholarship &amp; Examination Operations
+              <RsatBrandText isDark={true} suffix="Scholarship & Examination Operations" />
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl leading-relaxed">
               Unified command for RSAT question paper patterns, month-wise candidate funnels, scholarship awards, and enrolled student conversions.
@@ -381,21 +441,43 @@ export default function RsatCommandCenterDesk() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {data.enrolledStudents.map(e => (
-              <div key={e.id} className="p-3.5 rounded-xl bg-white border border-emerald-200 shadow-2xs flex items-center justify-between gap-2">
-                <div>
-                  <h5 className="font-extrabold text-xs text-slate-900">{e.studentName}</h5>
-                  <p className="text-[10px] text-slate-500 font-mono mt-0.5">ID: {e.studentId || e.applicationNo}</p>
-                  <p className="text-[10px] text-emerald-700 font-bold">{e.batchName}</p>
+            {data.enrolledStudents.map(e => {
+              const meta = getSourceMeta(e.enrollmentSource || 'RSAT');
+              return (
+                <div key={e.id} className="p-3.5 rounded-xl bg-white border border-emerald-200 shadow-2xs flex items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h5 className="font-extrabold text-xs text-slate-900">{e.studentName}</h5>
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-black ${meta.badgeClass}`}>
+                        {meta.label}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-500 font-mono mt-0.5">ID: {e.studentId || e.applicationNo}</p>
+                    <p className="text-[10px] text-emerald-700 font-bold">{e.batchName}</p>
+                  </div>
+                  <div className="text-right flex flex-col items-end gap-1">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800">
+                      {e.scholarshipApplied}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] text-slate-400">{e.stream}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCandidate({ ...e, isEnrolled: true })}
+                        title="Copy enrolled student details"
+                        className="p-1 rounded-md border border-slate-200 hover:bg-slate-50 text-slate-600"
+                      >
+                        {copiedId === e.id ? (
+                          <CheckIcon className="w-3 h-3 text-emerald-600" />
+                        ) : (
+                          <CopyIcon className="w-3 h-3" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800">
-                    {e.scholarshipApplied}
-                  </span>
-                  <p className="text-[10px] text-slate-400 mt-1">{e.stream}</p>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -427,8 +509,8 @@ export default function RsatCommandCenterDesk() {
           ))}
         </div>
 
-        {/* Stream & Search */}
-        <div className="flex items-center gap-3 w-full md:w-auto">
+        {/* Stream, Source & Search */}
+        <div className="flex items-center gap-3 w-full md:w-auto flex-wrap">
           <select
             value={streamFilter}
             onChange={(e) => setStreamFilter(e.target.value)}
@@ -438,6 +520,20 @@ export default function RsatCommandCenterDesk() {
             <option value="NEET">NEET</option>
             <option value="JEE">IIT-JEE</option>
             <option value="FOUNDATION">Foundation</option>
+          </select>
+
+          <select
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 focus:outline-none"
+          >
+            <option value="ALL">All Admission Sources</option>
+            <option value="ENROLLED">Enrolled Only</option>
+            <option value="RSAT">Enrolled via RSAT</option>
+            <option value="RANKEX">Enrolled via RANKEX</option>
+            <option value="BOTH">RSAT + RANKEX (Both)</option>
+            <option value="DIRECT">Enrolled Direct / Normal</option>
+            <option value="NOT_ENROLLED">Not Enrolled</option>
           </select>
 
           <div className="relative flex-1 sm:w-60">
@@ -490,7 +586,8 @@ export default function RsatCommandCenterDesk() {
                   <th className="py-3 px-4">Fee Status</th>
                   <th className="py-3 px-4">Slot / Timing</th>
                   <th className="py-3 px-4">Exam Score &amp; Award</th>
-                  <th className="py-3 px-4">Admission Status</th>
+                  <th className="py-3 px-4">Admission &amp; Source</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -575,17 +672,68 @@ export default function RsatCommandCenterDesk() {
 
                     {/* Enrolled Status */}
                     <td className="py-3.5 px-4">
-                      {c.enrolledInfo ? (
-                        <div className="text-emerald-700 font-bold">
-                          <div className="flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      {c.isEnrolled || c.enrolledInfo ? (
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1 text-emerald-700 font-bold">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                             <span>Enrolled!</span>
                           </div>
-                          <div className="text-[10px] text-slate-500 font-normal">{c.enrolledInfo.batchName}</div>
+                          {(() => {
+                            const meta = getSourceMeta(c.enrollmentSource || c.admissionSource || 'RSAT');
+                            return (
+                              <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black ${meta.badgeClass}`}>
+                                {meta.enrolledLabel}
+                              </span>
+                            );
+                          })()}
+                          {c.enrolledInfo?.batchName && (
+                            <div className="text-[10px] text-slate-500 font-normal">{c.enrolledInfo.batchName}</div>
+                          )}
                         </div>
                       ) : (
-                        <span className="text-slate-400">Not Enrolled</span>
+                        <div className="space-y-1">
+                          <span className="text-slate-400">Not Enrolled</span>
+                          {c.inRankx && (
+                            <div>
+                              <span className="inline-block px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200 text-[10px] font-black">
+                                Also in RANKEX
+                              </span>
+                            </div>
+                          )}
+                        </div>
                       )}
+                    </td>
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCandidate(c)}
+                          title="Copy candidate details"
+                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition"
+                        >
+                          {copiedId === c.id ? (
+                            <CheckIcon className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <CopyIcon className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingCandidate(c)}
+                          title="Edit / Update candidate"
+                          className="p-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 transition"
+                        >
+                          <PencilIcon className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCandidate(c)}
+                          title="Delete candidate"
+                          className="p-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 transition"
+                        >
+                          <TrashIcon className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -805,6 +953,15 @@ export default function RsatCommandCenterDesk() {
             </div>
           </div>
         </div>
+      )}
+
+      {editingCandidate && (
+        <CandidateEditModal
+          candidate={editingCandidate}
+          examType="RSAT"
+          onClose={() => setEditingCandidate(null)}
+          onSave={handleSaveCandidate}
+        />
       )}
 
     </div>

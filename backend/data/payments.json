@@ -1,1 +1,22 @@
-[]
+[
+  {
+    "id": "c29ccbc7-c464-4f37-8dd2-025d60c028e5",
+    "createdAt": "2026-12-03T18:10:50.169Z",
+    "updatedAt": "2026-12-03T18:10:50.169Z",
+    "studentId": "8d769e86-8d12-43d7-b48a-b8449df67a2e",
+    "studentName": "ram",
+    "mobile": "9826548789",
+    "amount": 100,
+    "purpose": "RANKEX_SCHOLARSHIP_EXAM_FEE",
+    "status": "SUCCESS",
+    "paymentMode": "DEMO_TEST_BYPASS",
+    "transactionId": "TXN_TEST_1796321450125",
+    "metadata": {
+      "rollNumber": "RPX-2027-0001",
+      "stream": "IIT_JEE",
+      "targetClass": "11th",
+      "examMode": "ONLINE"
+    },
+    "paidAt": "2026-12-03T18:10:50.169Z"
+  }
+]

@@ -25,6 +25,18 @@ import {
   QrCode
 } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
+import CandidateEditModal from './CandidateEditModal';
+import {
+  getSourceMeta,
+  formatCandidateForCopy,
+  copyTextToClipboard,
+} from '../utils/attributionUtils';
+import {
+  Copy as CopyIcon,
+  Check as CheckIcon,
+  Pencil as PencilIcon,
+  Trash2 as TrashIcon,
+} from 'lucide-react';
 
 export default function RankXCommandCenterDesk() {
   const [data, setData] = useState({
@@ -46,6 +58,9 @@ export default function RankXCommandCenterDesk() {
   const [selectedMonth, setSelectedMonth] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [stageFilter, setStageFilter] = useState('ALL');
+  const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [editingCandidate, setEditingCandidate] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
 
   // Modals
   const [createPaperModalOpen, setCreatePaperModalOpen] = useState(false);
@@ -87,6 +102,40 @@ export default function RankXCommandCenterDesk() {
     return (data.rankxPapers || []).find(p => p.active) || (data.rankxPapers || [])[0];
   }, [data.rankxPapers]);
 
+  const handleCopyCandidate = async (candidate) => {
+    const ok = await copyTextToClipboard(formatCandidateForCopy(candidate, 'RANKEX'));
+    if (ok) {
+      setCopiedId(candidate.id);
+      setTimeout(() => setCopiedId((prev) => (prev === candidate.id ? null : prev)), 1800);
+    }
+  };
+
+  const handleSaveCandidate = async (id, payload) => {
+    const res = await adminApi.updateRankXCandidate(id, payload);
+    if (!res?.success) {
+      throw new Error(res?.message || 'Failed to update RANKEX candidate');
+    }
+    setEditingCandidate(null);
+    await loadCommandCenterData(selectedMonth);
+  };
+
+  const handleDeleteCandidate = async (candidate) => {
+    const ok = window.confirm(
+      `Delete RANKEX candidate "${candidate.studentName}" (${candidate.rollNumber || candidate.mobile || candidate.id})?`
+    );
+    if (!ok) return;
+    try {
+      const res = await adminApi.deleteRankXCandidate(candidate.id);
+      if (res?.success) {
+        await loadCommandCenterData(selectedMonth);
+      } else {
+        alert(res?.message || 'Failed to delete RANKEX candidate');
+      }
+    } catch (err) {
+      alert(err?.message || 'Failed to delete RANKEX candidate');
+    }
+  };
+
   // Filtered Candidates
   const filteredCandidates = useMemo(() => {
     return (data.candidates || []).filter(c => {
@@ -105,9 +154,19 @@ export default function RankXCommandCenterDesk() {
         (stageFilter === 'PAID' && c.paymentStatus === 'PAID') ||
         (stageFilter === 'PENDING' && c.paymentStatus !== 'PAID');
 
-      return matchesSearch && matchesStage;
+      const isEnrolled = Boolean(c.isEnrolled || c.enrolledInfo);
+      const src = c.enrollmentSource || (isEnrolled ? 'RANKEX' : '');
+      let matchesSource = true;
+      if (sourceFilter === 'ENROLLED') matchesSource = isEnrolled;
+      else if (sourceFilter === 'NOT_ENROLLED') matchesSource = !isEnrolled;
+      else if (sourceFilter === 'RANKEX') matchesSource = isEnrolled && src === 'RANKEX';
+      else if (sourceFilter === 'RSAT') matchesSource = isEnrolled && src === 'RSAT';
+      else if (sourceFilter === 'BOTH') matchesSource = src === 'BOTH' || (c.inRsat && c.inRankx);
+      else if (sourceFilter === 'DIRECT') matchesSource = isEnrolled && src === 'DIRECT';
+
+      return matchesSearch && matchesStage && matchesSource;
     });
-  }, [data.candidates, searchQuery, stageFilter]);
+  }, [data.candidates, searchQuery, stageFilter, sourceFilter]);
 
   // Handle Set Active Paper
   const handleSetActivePaper = async (id, title) => {
@@ -425,21 +484,43 @@ export default function RankXCommandCenterDesk() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {data.enrolledStudents.map(student => (
-              <div key={student.id} className="bg-white p-4 rounded-2xl border border-emerald-200/80 shadow-xs space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-slate-900">{student.studentName}</span>
-                  <span className="text-[10px] bg-emerald-100 text-emerald-900 font-extrabold px-2 py-0.5 rounded-full">
-                    {student.scholarshipApplied}
-                  </span>
+            {data.enrolledStudents.map(student => {
+              const meta = getSourceMeta(student.enrollmentSource || 'RANKEX');
+              return (
+                <div key={student.id} className="bg-white p-4 rounded-2xl border border-emerald-200/80 shadow-xs space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-black text-slate-900">{student.studentName}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-black ${meta.badgeClass}`}>
+                        {meta.label}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10px] bg-emerald-100 text-emerald-900 font-extrabold px-2 py-0.5 rounded-full">
+                        {student.scholarshipApplied}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCandidate({ ...student, isEnrolled: true })}
+                        title="Copy enrolled student details"
+                        className="p-1 rounded-md border border-slate-200 hover:bg-slate-50 text-slate-600"
+                      >
+                        {copiedId === student.id ? (
+                          <CheckIcon className="w-3 h-3 text-emerald-600" />
+                        ) : (
+                          <CopyIcon className="w-3 h-3" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-slate-600 space-y-0.5">
+                    <p>Admission No: <strong className="font-mono text-slate-800">{student.applicationNo}</strong></p>
+                    <p>Mobile: <strong className="text-slate-800">{student.mobile}</strong> &bull; Class: <strong className="text-slate-800">{student.targetClass}</strong></p>
+                    <p>Batch: <strong className="text-slate-800">{student.batchName}</strong></p>
+                  </div>
                 </div>
-                <div className="text-[11px] text-slate-600 space-y-0.5">
-                  <p>Admission No: <strong className="font-mono text-slate-800">{student.applicationNo}</strong></p>
-                  <p>Mobile: <strong className="text-slate-800">{student.mobile}</strong> &bull; Class: <strong className="text-slate-800">{student.targetClass}</strong></p>
-                  <p>Batch: <strong className="text-slate-800">{student.batchName}</strong></p>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -485,6 +566,21 @@ export default function RankXCommandCenterDesk() {
               <option value="PASSED">Scholarship Awarded</option>
               <option value="ENROLLED">Enrolled in Institute</option>
             </select>
+
+            {/* Admission Source Filter */}
+            <select
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value)}
+              className="px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 focus:ring-2 focus:ring-brand-yellow focus:outline-none"
+            >
+              <option value="ALL">All Admission Sources</option>
+              <option value="ENROLLED">Enrolled Only</option>
+              <option value="RANKEX">Enrolled via RANKEX</option>
+              <option value="RSAT">Enrolled via RSAT</option>
+              <option value="BOTH">RSAT + RANKEX (Both)</option>
+              <option value="DIRECT">Enrolled Direct / Normal</option>
+              <option value="NOT_ENROLLED">Not Enrolled</option>
+            </select>
           </div>
         </div>
 
@@ -501,13 +597,14 @@ export default function RankXCommandCenterDesk() {
                 <th className="p-3.5">Fee Status</th>
                 <th className="p-3.5">CBT Score &amp; Accuracy</th>
                 <th className="p-3.5">Scholarship %</th>
-                <th className="p-3.5">Stage / Status</th>
+                <th className="p-3.5">Stage &amp; Admission Source</th>
+                <th className="p-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredCandidates.length === 0 ? (
                 <tr>
-                  <td colSpan="9" className="p-8 text-center text-slate-400 font-bold">
+                  <td colSpan="10" className="p-8 text-center text-slate-400 font-bold">
                     No RANKEX candidates match the current search or filter criteria.
                   </td>
                 </tr>
@@ -596,27 +693,80 @@ export default function RankXCommandCenterDesk() {
 
                     {/* Stage / Status */}
                     <td className="p-3.5">
-                      {candidate.isEnrolled ? (
-                        <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-black text-[10px] flex items-center gap-1 w-max">
-                          <GraduationCap className="w-3 h-3" /> ENROLLED ({candidate.enrolledInfo?.admissionNo})
-                        </span>
-                      ) : candidate.hasPassed ? (
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px] w-max block">
-                          SCHOLARSHIP WON
-                        </span>
-                      ) : candidate.hasAttempted ? (
-                        <span className="px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 font-bold text-[10px] w-max block">
-                          EXAM GIVEN
-                        </span>
-                      ) : candidate.paymentStatus === 'PAID' ? (
-                        <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 font-bold text-[10px] w-max block">
-                          ADMIT CARD READY
-                        </span>
+                      {candidate.isEnrolled || candidate.enrolledInfo ? (
+                        <div className="space-y-1">
+                          <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px] flex items-center gap-1 w-max">
+                            <GraduationCap className="w-3 h-3" /> ENROLLED ({candidate.enrolledInfo?.admissionNo || 'YES'})
+                          </span>
+                          {(() => {
+                            const meta = getSourceMeta(candidate.enrollmentSource || candidate.admissionSource || 'RANKEX');
+                            return (
+                              <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black ${meta.badgeClass}`}>
+                                {meta.enrolledLabel}
+                              </span>
+                            );
+                          })()}
+                        </div>
                       ) : (
-                        <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-medium text-[10px] w-max block">
-                          SIGNED UP
-                        </span>
+                        <div className="space-y-1">
+                          {candidate.hasPassed ? (
+                            <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px] w-max block">
+                              SCHOLARSHIP WON
+                            </span>
+                          ) : candidate.hasAttempted ? (
+                            <span className="px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 font-bold text-[10px] w-max block">
+                              EXAM GIVEN
+                            </span>
+                          ) : candidate.paymentStatus === 'PAID' ? (
+                            <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 font-bold text-[10px] w-max block">
+                              ADMIT CARD READY
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-medium text-[10px] w-max block">
+                              SIGNED UP
+                            </span>
+                          )}
+                          {candidate.inRsat && (
+                            <span className="inline-block px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200 text-[10px] font-black">
+                              Also in RSAT
+                            </span>
+                          )}
+                        </div>
                       )}
+                    </td>
+
+                    {/* Actions */}
+                    <td className="p-3.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCandidate(candidate)}
+                          title="Copy candidate details"
+                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition"
+                        >
+                          {copiedId === candidate.id ? (
+                            <CheckIcon className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <CopyIcon className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingCandidate(candidate)}
+                          title="Edit / Update candidate"
+                          className="p-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 transition"
+                        >
+                          <PencilIcon className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCandidate(candidate)}
+                          title="Delete candidate"
+                          className="p-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 transition"
+                        >
+                          <TrashIcon className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -843,6 +993,15 @@ export default function RankXCommandCenterDesk() {
             </div>
           </div>
         </div>
+      )}
+
+      {editingCandidate && (
+        <CandidateEditModal
+          candidate={editingCandidate}
+          examType="RANKEX"
+          onClose={() => setEditingCandidate(null)}
+          onSave={handleSaveCandidate}
+        />
       )}
     </div>
   );

@@ -442,19 +442,14 @@ export const adminApi = {
   // CMS
   async getCMS() {
     try {
-      const res = await fetch(`${API_BASE_URL}/cms`);
-      return await res.json();
+      const res = await fetch(`${API_BASE_URL}/cms`, { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, message: data?.message || 'Failed to load CMS content' };
+      }
+      return data;
     } catch (err) {
-      return {
-        success: true,
-        data: {
-          bannerNotice: 'Admissions Open for NEET & IIT-JEE 2026-27 | RANKEX Scholarship Test Registrations Open!',
-          nextBatchDate: '24 June 2026',
-          dropperBatchAlert: 'NEET Dropper Batch starting 24 June 2026. Limited seats per batch (30 students only).',
-          helplinePhone: '9131435511',
-          whatsappNumber: '919131435511'
-        }
-      };
+      return { success: false, message: err.message || 'Could not reach CMS endpoint' };
     }
   },
 
@@ -465,9 +460,13 @@ export const adminApi = {
         headers: getAdminHeaders(),
         body: JSON.stringify(updates)
       });
-      return await res.json();
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, message: data?.message || 'Failed to save CMS changes' };
+      }
+      return data;
     } catch (err) {
-      return { success: true, message: 'CMS updated successfully!' };
+      return { success: false, message: err.message || 'Network error updating CMS' };
     }
   },
 
@@ -678,6 +677,32 @@ export const adminApi = {
   async generateStudentCredentials(id, data = {}) {
     try {
       const res = await fetch(`${API_BASE_URL}/admissions/${id}/generate-credentials`, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(data)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async createOfflineAdmission(data) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admissions/admin-create`, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(data)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async sendStudentCredentialsEmail(id, data = {}) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admissions/${id}/send-credentials-email`, {
         method: 'POST',
         headers: getAdminHeaders(),
         body: JSON.stringify(data)
@@ -1125,6 +1150,31 @@ export const adminApi = {
     }
   },
 
+  async updateRSATCandidate(id, payload) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/rsat/candidate/${id}`, {
+        method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async deleteRSATCandidate(id) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/rsat/candidate/${id}`, {
+        method: 'DELETE',
+        headers: getAdminHeaders()
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
   // ==========================================
   // UNIFIED RANKEX COMMAND CENTRE API
   // ==========================================
@@ -1157,6 +1207,31 @@ export const adminApi = {
     try {
       const res = await fetch(`${API_BASE_URL}/rankx/set-active-paper/${id}`, {
         method: 'PUT',
+        headers: getAdminHeaders()
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async updateRankXCandidate(id, payload) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/rankx/candidate/${id}`, {
+        method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async deleteRankXCandidate(id) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/rankx/candidate/${id}`, {
+        method: 'DELETE',
         headers: getAdminHeaders()
       });
       return await res.json();

@@ -1,1 +1,73 @@
-[]
+[
+  {
+    "id": "db97b9f2-50fe-4fe5-b383-b4644c108cf3",
+    "createdAt": "2026-12-03T18:21:36.177Z",
+    "updatedAt": "2026-12-03T18:21:56.801Z",
+    "studentId": "bc4efbbb-6fb2-480d-a90e-5ea5a0e0f2ce",
+    "studentName": "ram",
+    "mobile": "9826548789",
+    "testId": "test-rankex-2027-class11",
+    "category": "RANKEX",
+    "stream": "ALL",
+    "subject": "FULL_MOCK",
+    "batchTier": "ALL",
+    "examType": "RANKEX",
+    "examTitle": "RANKEX 2027: Talent & Excellence ka Mahasangram (Class 11th)",
+    "durationMinutes": 60,
+    "startedAt": "2026-12-03T18:21:36.177Z",
+    "serverDeadline": "2026-12-03T19:21:36.177Z",
+    "status": "SUBMITTED",
+    "tabSwitchCount": 2,
+    "isPublished": false,
+    "answers": {},
+    "score": 0,
+    "submittedAt": "2026-12-03T18:21:56.801Z",
+    "maxMarks": 160,
+    "percentage": 0,
+    "percentile": 25,
+    "allIndiaRank": 1088,
+    "correctCount": 0,
+    "incorrectCount": 0,
+    "unattemptedCount": 40,
+    "totalNegativeMarks": 0,
+    "scholarshipPercent": 10,
+    "subjectBreakdown": {
+      "Physics": {
+        "total": 10,
+        "attempted": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "unattempted": 10,
+        "marks": 0,
+        "negativePenalty": 0
+      },
+      "Chemistry": {
+        "total": 10,
+        "attempted": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "unattempted": 10,
+        "marks": 0,
+        "negativePenalty": 0
+      },
+      "Mathematics": {
+        "total": 10,
+        "attempted": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "unattempted": 10,
+        "marks": 0,
+        "negativePenalty": 0
+      },
+      "Mental Ability": {
+        "total": 10,
+        "attempted": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "unattempted": 10,
+        "marks": 0,
+        "negativePenalty": 0
+      }
+    }
+  }
+]

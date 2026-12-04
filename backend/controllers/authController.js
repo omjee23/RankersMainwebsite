@@ -14,6 +14,13 @@ const {
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 const { JWT_SECRET } = require('../middlewares/authMiddleware');
 
+const STAFF_ROLES = new Set(['admin', 'superadmin', 'faculty', 'teacher', 'staff']);
+
+function isStaffOrAdminUser(user) {
+  if (!user) return false;
+  return STAFF_ROLES.has(String(user.role || '').trim().toLowerCase());
+}
+
 /**
  * Send OTP to Mobile
  */
@@ -44,8 +51,14 @@ async function verifyOtpAndLogin(req, res, next) {
       return errorResponse(res, verification.message, 400);
     }
 
-    // Find or create user
-    let user = collections.users.findOne({ mobile: cleanMobile });
+    // Find or create user (never log in an Admin/Faculty account as a Student)
+    const usersWithMobile = collections.users.find().filter(
+      u => u.mobile && String(u.mobile).replace(/\D/g, '').slice(-10) === cleanMobile
+    );
+    let user = usersWithMobile.find(u => !isStaffOrAdminUser(u)) || null;
+    if (!user && usersWithMobile.some(isStaffOrAdminUser)) {
+      return errorResponse(res, 'Admin / Faculty accounts cannot log in on the Student Portal. Please use the Admin Panel.', 403);
+    }
     let isNewUser = false;
 
     if (!user) {
@@ -186,14 +199,27 @@ async function studentIdLogin(req, res, next) {
 
     const cleanId = String(studentId).trim();
 
-    // Look for user by studentId (case-insensitive), rollNumber, email, or mobile
+    // Look for student user only (exclude Admin / Faculty accounts)
     const allUsers = collections.users.find();
-    let user = allUsers.find(u =>
+    const studentUsers = allUsers.filter(u => !isStaffOrAdminUser(u));
+    let user = studentUsers.find(u =>
       (u.studentId && u.studentId.toLowerCase() === cleanId.toLowerCase()) ||
       (u.rollNumber && u.rollNumber.toLowerCase() === cleanId.toLowerCase()) ||
       (u.email && u.email.toLowerCase() === cleanId.toLowerCase()) ||
       (u.mobile && u.mobile === cleanId)
     );
+
+    if (!user) {
+      const matchedStaff = allUsers.find(u =>
+        isStaffOrAdminUser(u) && (
+          (u.email && u.email.toLowerCase() === cleanId.toLowerCase()) ||
+          (u.mobile && u.mobile === cleanId)
+        )
+      );
+      if (matchedStaff) {
+        return errorResponse(res, 'Admin / Faculty accounts cannot log in on the Enrolled Student Portal. Please use the Admin Panel.', 403);
+      }
+    }
 
     // Also look up in admissions collection if credentials were generated there
     if (!user) {
@@ -202,12 +228,13 @@ async function studentIdLogin(req, res, next) {
         a.studentId && a.studentId.toLowerCase() === cleanId.toLowerCase()
       );
       if (adm) {
-        user = collections.users.findOne({ mobile: adm.studentMobile || adm.parentMobile });
+        const admMob = adm.studentMobile || adm.parentMobile;
+        user = studentUsers.find(u => u.mobile && admMob && u.mobile === admMob) || null;
         if (!user) {
           user = collections.users.create({
             fullName: `${adm.firstName} ${adm.lastName}`.trim(),
-            mobile: adm.studentMobile || adm.parentMobile || '',
-            email: adm.email || '',
+            mobile: admMob || '',
+            email: (adm.email || '').trim().toLowerCase(),
             role: ROLES.STUDENT,
             isEnrolled: true,
             studentId: adm.studentId,
@@ -243,6 +270,19 @@ async function studentIdLogin(req, res, next) {
 
     if (!isMatch) {
       return errorResponse(res, 'Incorrect password. Please verify and try again.', 401);
+    }
+
+    // Enrolled Student ID Login is restricted strictly to enrolled students
+    const hasEnrolledAccess = Boolean(
+      user.isEnrolled === true ||
+      (user.studentId && String(user.studentId).toUpperCase().startsWith('RANKERS@'))
+    );
+    if (!hasEnrolledAccess) {
+      return errorResponse(
+        res,
+        'Enrolled Student Portal is accessible only after Admission Approval.',
+        403
+      );
     }
 
     const token = jwt.sign(
@@ -426,6 +466,60 @@ async function studentEmailSignup(req, res, next) {
   }
 }
 
+function findStudentUserByIdentifier(identifier) {
+  const clean = String(identifier || '').trim().toLowerCase();
+  if (!clean) return { user: null, isStaffConflict: false };
+  const cleanMobile = clean.replace(/\D/g, '').slice(-10);
+  const allUsers = collections.users.find();
+  const studentUsers = allUsers.filter((u) => !isStaffOrAdminUser(u));
+
+  let user = studentUsers.find(
+    (u) =>
+      (u.email && String(u.email).trim().toLowerCase() === clean) ||
+      (u.studentId && String(u.studentId).trim().toLowerCase() === clean) ||
+      (cleanMobile.length === 10 &&
+        u.mobile &&
+        String(u.mobile).replace(/\D/g, '').slice(-10) === cleanMobile)
+  );
+
+  // Fallback: if email was entered on an admission record, resolve linked student user via studentId or mobile
+  if (!user && clean.includes('@')) {
+    const adm = collections.admissions
+      .find()
+      .find((a) => a.email && String(a.email).trim().toLowerCase() === clean);
+    if (adm) {
+      const admMobile = String(adm.studentMobile || adm.parentMobile || '')
+        .replace(/\D/g, '')
+        .slice(-10);
+      user = studentUsers.find(
+        (u) =>
+          (adm.studentId && u.studentId && u.studentId.toLowerCase() === adm.studentId.toLowerCase()) ||
+          (admMobile.length === 10 &&
+            u.mobile &&
+            String(u.mobile).replace(/\D/g, '').slice(-10) === admMobile)
+      );
+      if (user && !user.email) {
+        user = collections.users.findByIdAndUpdate(user.id, { email: clean });
+      }
+    }
+  }
+
+  if (user) {
+    return { user, isStaffConflict: false };
+  }
+
+  const matchedStaff = allUsers.find(
+    (u) =>
+      isStaffOrAdminUser(u) &&
+      ((u.email && String(u.email).trim().toLowerCase() === clean) ||
+        (cleanMobile.length === 10 &&
+          u.mobile &&
+          String(u.mobile).replace(/\D/g, '').slice(-10) === cleanMobile))
+  );
+
+  return { user: null, isStaffConflict: Boolean(matchedStaff) };
+}
+
 /**
  * Student Email & Password Login (used in RSAT / RANKEX / Portal)
  * Endpoint: POST /api/auth/student-email-login
@@ -435,16 +529,17 @@ async function studentEmailLogin(req, res, next) {
     const { email, password, originExam = 'PORTAL' } = req.body;
 
     if (!email || !password) {
-      return errorResponse(res, 'Email and password are required', 400);
+      return errorResponse(res, 'Email or Student ID and password are required', 400);
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
-    let user = collections.users.findOne({ email: cleanEmail }) ||
-               collections.users.findOne({ mobile: cleanEmail }) ||
-               collections.users.find().find(u => u.studentId && u.studentId.toLowerCase() === cleanEmail);
+    const { user, isStaffConflict } = findStudentUserByIdentifier(email);
+
+    if (isStaffConflict) {
+      return errorResponse(res, 'Admin / Faculty accounts cannot log in on the Student Portal. Please use the Admin Panel.', 403);
+    }
 
     if (!user) {
-      return errorResponse(res, 'No student account found with this email. Please sign up first.', 404);
+      return errorResponse(res, 'No student account found with this email or Student ID.', 404);
     }
 
     // Verify password
@@ -459,6 +554,19 @@ async function studentEmailLogin(req, res, next) {
 
     if (!isMatch) {
       return errorResponse(res, 'Incorrect password. Please verify and try again.', 401);
+    }
+
+    // Enrolled Student Portal (originExam === 'PORTAL') is restricted strictly to enrolled students
+    const hasEnrolledAccess = Boolean(
+      user.isEnrolled === true ||
+      (user.studentId && String(user.studentId).toUpperCase().startsWith('RANKERS@'))
+    );
+    if (String(originExam || 'PORTAL').toUpperCase() === 'PORTAL' && !hasEnrolledAccess) {
+      return errorResponse(
+        res,
+        'Enrolled Student Portal is accessible only after Admission Approval. Non-enrolled students can use the RSAT / RANKEX Exam Portals.',
+        403
+      );
     }
 
     // Update lastLoginAt
@@ -532,6 +640,8 @@ async function studentEmailLogin(req, res, next) {
         fullName: user.fullName,
         email: user.email,
         mobile: user.mobile,
+        studentId: user.studentId,
+        isEnrolled: hasEnrolledAccess,
         role: user.role,
         targetClass: user.targetClass,
         targetStream: user.targetStream,
@@ -677,17 +787,17 @@ async function requestStudentPasswordResetOtp(req, res, next) {
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
+    const { user: student, isStaffConflict } = findStudentUserByIdentifier(cleanEmail);
 
-    // Look for user by email, or mobile, or studentId
-    let student = collections.users.findOne({ email: cleanEmail }) ||
-                  collections.users.findOne({ mobile: cleanEmail }) ||
-                  collections.users.find().find(u => u.studentId && u.studentId.toLowerCase() === cleanEmail);
-
-    if (!student) {
-      return errorResponse(res, 'No student account found with this email. Please check your email or contact Admin.', 404);
+    if (isStaffConflict) {
+      return errorResponse(res, 'Admin / Faculty passwords cannot be reset from the Student Portal. Please use Admin Panel Forgot Password.', 403);
     }
 
-    const targetEmail = student.email || cleanEmail;
+    if (!student) {
+      return errorResponse(res, 'No student account found with this email or Student ID. Please verify or contact Admin.', 404);
+    }
+
+    const targetEmail = String(student.email || cleanEmail).trim().toLowerCase();
     if (!targetEmail.includes('@')) {
       return errorResponse(res, 'No valid email associated with this student account. Please contact coaching admin.', 400);
     }
@@ -695,6 +805,7 @@ async function requestStudentPasswordResetOtp(req, res, next) {
     const result = await sendStudentPasswordOtp(targetEmail, student.fullName || 'Student');
     return successResponse(res, result.message, {
       email: targetEmail,
+      emailSent: Boolean(result.emailSent),
       devOtp: result.devOtp
     });
   } catch (err) {
@@ -714,7 +825,7 @@ async function resetStudentPassword(req, res, next) {
       return errorResponse(res, 'All fields (email, 5-digit OTP, new password, confirm password) are required', 400);
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanInput = String(email).trim().toLowerCase();
     const cleanOtp = String(otp).trim();
 
     if (cleanOtp.length !== 5) {
@@ -729,19 +840,20 @@ async function resetStudentPassword(req, res, next) {
       return errorResponse(res, 'Password must be at least 6 characters long', 400);
     }
 
-    // Verify 5-digit OTP
-    const verification = verifyStudentEmailOtp(cleanEmail, cleanOtp);
-    if (!verification.verified) {
-      return errorResponse(res, verification.message, 400);
+    const { user: student, isStaffConflict } = findStudentUserByIdentifier(cleanInput);
+    if (isStaffConflict) {
+      return errorResponse(res, 'Admin / Faculty passwords cannot be reset from the Student Portal.', 403);
     }
-
-    // Find student
-    let student = collections.users.findOne({ email: cleanEmail }) ||
-                  collections.users.findOne({ mobile: cleanEmail }) ||
-                  collections.users.find().find(u => u.studentId && u.studentId.toLowerCase() === cleanEmail);
-
     if (!student) {
       return errorResponse(res, 'Student account not found', 404);
+    }
+
+    const targetEmail = String(student.email || cleanInput).trim().toLowerCase();
+
+    // Verify 5-digit OTP
+    const verification = verifyStudentEmailOtp(targetEmail, cleanOtp);
+    if (!verification.verified) {
+      return errorResponse(res, verification.message, 400);
     }
 
     // Hash new password
@@ -753,13 +865,154 @@ async function resetStudentPassword(req, res, next) {
       updatedAt: new Date().toISOString()
     });
 
-    // Invalidate OTP so it cannot be reused
-    clearStudentEmailOtp(cleanEmail);
+    // Clear stale plain password on matching admission record if present
+    if (student.studentId) {
+      const linkedAdm = collections.admissions.findOne({ studentId: student.studentId });
+      if (linkedAdm && linkedAdm.studentPassword) {
+        collections.admissions.findByIdAndUpdate(linkedAdm.id, { studentPassword: '' });
+      }
+    }
 
-    console.log(`🎓 Student password successfully updated for: ${cleanEmail}`);
+    // Invalidate OTP so it cannot be reused
+    clearStudentEmailOtp(targetEmail);
+
+    console.log(`🎓 Student password successfully updated for: ${targetEmail}`);
 
     return successResponse(res, 'Password updated successfully! Please log in with your updated password.', {
-      email: cleanEmail
+      email: targetEmail
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Logged-in Student: Change Password using Current Password
+ * Endpoint: POST /api/auth/student-change-password
+ */
+async function changeStudentPassword(req, res, next) {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return errorResponse(res, 'Current password, new password, and confirm password are required', 400);
+    }
+
+    if (newPassword !== confirmPassword) {
+      return errorResponse(res, 'New password and confirm password do not match', 400);
+    }
+
+    if (String(newPassword).length < 6) {
+      return errorResponse(res, 'New password must be at least 6 characters long', 400);
+    }
+
+    const user = collections.users.findById(req.user.id);
+    if (!user) {
+      return errorResponse(res, 'Student account not found', 404);
+    }
+
+    let isMatch = false;
+    if (user.password) {
+      if (user.password.startsWith('$2a$') || user.password.startsWith('$2b$')) {
+        isMatch = await bcrypt.compare(String(currentPassword), user.password);
+      } else {
+        isMatch = user.password === String(currentPassword);
+      }
+    }
+
+    if (!isMatch) {
+      return errorResponse(res, 'Current password is incorrect. If you forgot it, use Forgot Password with Email OTP.', 401);
+    }
+
+    const hashedPassword = await bcrypt.hash(String(newPassword), 10);
+    collections.users.findByIdAndUpdate(user.id, {
+      password: hashedPassword,
+      updatedAt: new Date().toISOString()
+    });
+
+    if (user.studentId) {
+      const linkedAdm = collections.admissions.findOne({ studentId: user.studentId });
+      if (linkedAdm && linkedAdm.studentPassword) {
+        collections.admissions.findByIdAndUpdate(linkedAdm.id, { studentPassword: '' });
+      }
+    }
+
+    return successResponse(res, 'Your password has been changed successfully!');
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Logged-in Student: Update Registered Email ID (and sync to Admission/Exam records)
+ * Endpoint: PUT /api/auth/student-update-email
+ */
+async function updateStudentEmail(req, res, next) {
+  try {
+    const user = collections.users.findById(req.user.id);
+    if (!user) {
+      return errorResponse(res, 'Student account not found', 404);
+    }
+    if (isStaffOrAdminUser(user)) {
+      return errorResponse(res, 'Admin / Faculty emails cannot be updated from the Student Portal.', 403);
+    }
+
+    const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return errorResponse(res, 'Please enter a valid Email ID.', 400);
+    }
+
+    const conflictUser = collections.users
+      .find()
+      .find(
+        (u) =>
+          u.id !== user.id &&
+          u.email &&
+          String(u.email).trim().toLowerCase() === cleanEmail
+      );
+    if (conflictUser) {
+      return errorResponse(res, 'This email address is already linked to another account.', 409);
+    }
+
+    const updatedUser = collections.users.findByIdAndUpdate(user.id, {
+      email: cleanEmail,
+      updatedAt: new Date().toISOString()
+    });
+
+    // Sync updated email onto matching Admission, RSAT, and RANKEX records
+    const userMob = String(updatedUser.mobile || '').replace(/\D/g, '').slice(-10);
+    collections.admissions.find().forEach((adm) => {
+      const admMob = String(adm.studentMobile || adm.parentMobile || '').replace(/\D/g, '').slice(-10);
+      const idMatch = updatedUser.studentId && adm.studentId && adm.studentId.toLowerCase() === updatedUser.studentId.toLowerCase();
+      if (idMatch || (userMob.length === 10 && admMob === userMob)) {
+        collections.admissions.findByIdAndUpdate(adm.id, { email: cleanEmail });
+      }
+    });
+
+    [collections.rsatRegistrations, collections.rankXRegistrations].forEach((col) => {
+      if (!col) return;
+      col.find().forEach((rec) => {
+        const recMob = String(rec.mobile || '').replace(/\D/g, '').slice(-10);
+        const idMatch = rec.studentId === updatedUser.id || (updatedUser.studentId && rec.studentId === updatedUser.studentId);
+        if (idMatch || (userMob.length === 10 && recMob === userMob)) {
+          col.findByIdAndUpdate(rec.id, { email: cleanEmail });
+        }
+      });
+    });
+
+    return successResponse(res, `Email updated to ${cleanEmail} successfully!`, {
+      email: cleanEmail,
+      user: {
+        id: updatedUser.id,
+        fullName: updatedUser.fullName,
+        email: updatedUser.email,
+        mobile: updatedUser.mobile,
+        studentId: updatedUser.studentId,
+        isEnrolled: Boolean(updatedUser.isEnrolled || updatedUser.studentId),
+        role: updatedUser.role,
+        targetClass: updatedUser.targetClass,
+        targetStream: updatedUser.targetStream
+      }
     });
   } catch (err) {
     next(err);
@@ -777,5 +1030,7 @@ module.exports = {
   requestAdminPasswordResetOtp,
   resetAdminPassword,
   requestStudentPasswordResetOtp,
-  resetStudentPassword
+  resetStudentPassword,
+  changeStudentPassword,
+  updateStudentEmail
 };

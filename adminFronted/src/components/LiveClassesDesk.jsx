@@ -493,6 +493,7 @@ export default function LiveClassesDesk() {
             <option value="NEET">NEET UG</option>
             <option value="JEE_MAIN">JEE Main</option>
             <option value="JEE_ADVANCED">JEE Advanced</option>
+            <option value="FOUNDATION">Foundation (9th / 10th)</option>
           </select>
 
           <select
@@ -764,6 +765,7 @@ export default function LiveClassesDesk() {
                     <option value="NEET">NEET UG</option>
                     <option value="JEE_MAIN">JEE Main</option>
                     <option value="JEE_ADVANCED">JEE Advanced</option>
+                    <option value="FOUNDATION">Foundation (9th / 10th)</option>
                     <option value="ALL">All Enrolled Streams</option>
                   </select>
                 </div>
@@ -882,7 +884,7 @@ export default function LiveClassesDesk() {
                 <div>
                   <span className="font-extrabold text-sm text-emerald-950 block">Open to All Masterclass?</span>
                   <p className="text-[11px] text-emerald-800">
-                    If enabled, any guest visitor or student can attend this live session without batch restrictions.
+                    If enabled, aspirants on RSAT Portal, RANKEX Portal, and non-enrolled Student Portal accounts can join this live session.
                   </p>
                 </div>
                 <input

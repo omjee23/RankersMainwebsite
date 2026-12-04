@@ -1,24 +1,28 @@
 const { collections } = require('../config/db');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 
+const DEFAULT_CMS_CONTENT = {
+  bannerNotice: 'Admissions Open for NEET & IIT-JEE 2026-27 | RANKEX Scholarship Test Registrations Open!',
+  nextBatchDate: '24 June 2026',
+  dropperBatchAlert: 'NEET Dropper Batch starting 24 June 2026. Limited seats per batch (30 students only).',
+  instituteQuote: 'Student aur parents ka vishwas — RankersPath banaye har baccha khaas',
+  jeeFee: '₹1,10,000 / Year',
+  neetFee: '₹1,05,000 / Year',
+  foundationFee: '₹55,000 / Year',
+  helplinePhone: '9131435511',
+  secondaryPhone: '7974546310',
+  whatsappNumber: '919131435511',
+  email: 'info@rankerspath.in',
+  address: 'HQ City Walk, Block A, 129, Scheme No. 54, Near Satya Sai Square, Vijay Nagar, Indore - 452010'
+};
+
 /**
  * Public: Get current CMS notices and dynamic settings
  */
 async function getCMSContent(req, res, next) {
   try {
-    let cms = collections.cmsContent.findOne({ id: 'default-cms' });
-    if (!cms) {
-      cms = {
-        bannerNotice: 'Admissions Open for NEET & IIT-JEE 2026-27 | RANKEX Scholarship Test Registrations Open!',
-        nextBatchDate: '24 June 2026',
-        dropperBatchAlert: 'NEET Dropper Batch starting 24 June 2026. Limited seats per batch (30 students only).',
-        helplinePhone: '9131435511',
-        secondaryPhone: '7974546310',
-        whatsappNumber: '919131435511',
-        email: 'info@rankerspath.in',
-        address: 'HQ City Walk, Block A, 129, Scheme No. 54, Near Satya Sai Square, Vijay Nagar, Indore - 452010'
-      };
-    }
+    const saved = collections.cmsContent.findOne({ id: 'default-cms' });
+    const cms = saved ? { ...DEFAULT_CMS_CONTENT, ...saved } : { id: 'default-cms', ...DEFAULT_CMS_CONTENT };
     return successResponse(res, 'CMS content retrieved', cms);
   } catch (err) {
     next(err);
@@ -26,20 +30,52 @@ async function getCMSContent(req, res, next) {
 }
 
 /**
- * Admin: Update CMS content (batch date, notice, phones)
+ * Admin: Update CMS content (batch date, notice, fees, phones)
  */
 async function updateCMSContent(req, res, next) {
   try {
-    const updates = req.body;
+    const updates = { ...(req.body || {}) };
+    delete updates.id;
+    delete updates._id;
+    delete updates.createdAt;
+    delete updates.updatedAt;
+
     let cms = collections.cmsContent.findOne({ id: 'default-cms' });
 
     if (cms) {
       cms = collections.cmsContent.findByIdAndUpdate(cms.id, updates);
     } else {
-      cms = collections.cmsContent.create({ id: 'default-cms', ...updates });
+      cms = collections.cmsContent.create({ id: 'default-cms', ...DEFAULT_CMS_CONTENT, ...updates });
     }
 
-    return successResponse(res, 'Website content updated successfully!', cms);
+    // Keep Courses tuitionFee synced when Admin updates summary fees in Website CMS Manager
+    const feeSyncByDomain = {};
+    if (typeof updates.jeeFee === 'string' && updates.jeeFee.trim()) {
+      feeSyncByDomain['jee-adv'] = updates.jeeFee.trim();
+      feeSyncByDomain['jee-main'] = updates.jeeFee.trim();
+    }
+    if (typeof updates.neetFee === 'string' && updates.neetFee.trim()) {
+      feeSyncByDomain['neet-ug'] = updates.neetFee.trim();
+    }
+    if (typeof updates.foundationFee === 'string' && updates.foundationFee.trim()) {
+      feeSyncByDomain['pncf'] = updates.foundationFee.trim();
+    }
+
+    if (Object.keys(feeSyncByDomain).length > 0 && collections.courses) {
+      const allCourses = collections.courses.find();
+      allCourses.forEach((course) => {
+        if (course.domainKey && feeSyncByDomain[course.domainKey]) {
+          collections.courses.findByIdAndUpdate(course.id, {
+            tuitionFee: feeSyncByDomain[course.domainKey]
+          });
+        }
+      });
+    }
+
+    return successResponse(res, 'Website content updated successfully!', {
+      ...DEFAULT_CMS_CONTENT,
+      ...cms
+    });
   } catch (err) {
     next(err);
   }

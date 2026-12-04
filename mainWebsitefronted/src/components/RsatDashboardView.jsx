@@ -21,11 +21,12 @@ import {
   HelpCircle,
   X,
   Share2,
-  Home,
   LogOut,
   Lock
 } from 'lucide-react';
 import { api } from '../services/api';
+import RsatLogo, { RsatBrandText } from './RsatLogo';
+import OpenLiveSessionsSection from './OpenLiveSessionsSection';
 
 const SCHOLARSHIP_SLABS = [
   {
@@ -115,7 +116,6 @@ export default function RsatDashboardView({
   onOpenPayment,
   onSwitchToEnrolledPortal,
   onOpenReschedule,
-  onBackToHome,
   onLogout
 }) {
   const [activeTab, setActiveTab] = useState('overview'); // 'overview', 'materials', 'slabs', 'instructions'
@@ -295,44 +295,20 @@ RankersPath Academic Directorate, Indore.`;
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto space-y-6">
 
-        {/* Back to Home Page & Logout buttons */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          {onBackToHome && (
-            <button
-              onClick={onBackToHome}
-              className="inline-flex items-center gap-2 text-xs font-black text-slate-700 hover:text-brand-navy bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-xs transition hover:border-brand-yellow hover:shadow-sm"
-            >
-              <Home className="w-4 h-4 text-brand-yellow" />
-              <span>&larr; Back to Home Page</span>
-            </button>
-          )}
-
-          {onLogout && (
-            <button
-              onClick={onLogout}
-              className="inline-flex items-center gap-2 text-xs font-black text-red-600 hover:text-white bg-red-50 hover:bg-red-600 px-4 py-2.5 rounded-xl border border-red-200 hover:border-red-600 shadow-xs transition"
-              title="Logout from RSAT Portal"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Logout RSAT Portal</span>
-            </button>
-          )}
-        </div>
-
         {/* ========================================================= */}
         {/* 1. TOP HEADER & NOTIFICATION BELL SYSTEM                  */}
         {/* ========================================================= */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative">
           
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-navy to-brand-navyLight text-brand-yellow flex items-center justify-center font-black text-2xl shadow-md border-2 border-brand-yellow/30">
-              <Award className="w-9 h-9" />
+            <div className="bg-slate-50 px-3 py-2 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-center flex-shrink-0">
+              <RsatLogo className="h-9 sm:h-11 w-auto" />
             </div>
 
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-3 py-1 rounded-full bg-brand-yellow/20 text-brand-navy border border-brand-yellow/40 text-xs font-black uppercase tracking-wider">
-                  🏆 RSAT 2026 Scholarship Aspirant Portal
+                  🏆 <RsatBrandText suffix="2026 Scholarship Aspirant Portal" />
                 </span>
                 {feeStatus.isPaid ? (
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold flex items-center gap-1">
@@ -429,15 +405,17 @@ RankersPath Academic Directorate, Indore.`;
               )}
             </div>
 
-            {/* Switch to Regular Enrolled Student Portal */}
-            <button
-              onClick={onSwitchToEnrolledPortal}
-              className="px-4 py-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-black transition flex items-center gap-1.5 shadow-xs whitespace-nowrap"
-              title="Switch to Classroom Batch Portal"
-            >
-              <span>Classroom Portal</span>
-              <ChevronRight className="w-4 h-4 text-slate-400" />
-            </button>
+            {/* Switch to Regular Enrolled Student Portal (ONLY for Enrolled Students) */}
+            {onSwitchToEnrolledPortal && (
+              <button
+                onClick={onSwitchToEnrolledPortal}
+                className="px-4 py-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-black transition flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+                title="Switch to Classroom Batch Portal"
+              >
+                <span>Classroom Portal</span>
+                <ChevronRight className="w-4 h-4 text-slate-400" />
+              </button>
+            )}
 
             {/* Logout RSAT */}
             {onLogout && (
@@ -726,6 +704,8 @@ RankersPath Academic Directorate, Indore.`;
               </div>
 
             </div>
+
+            <OpenLiveSessionsSection user={user} portalLabel="RSAT 2026" />
 
           </div>
         )}

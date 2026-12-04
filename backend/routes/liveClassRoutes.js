@@ -13,6 +13,23 @@ function sanitizeRoomName(text) {
   return `RankersPath_${clean}_${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
+function matchesStreamFilter(classItem, stream) {
+  if (!stream || stream === 'ALL') return true;
+  if (classItem.isOpenToAll === true) return true;
+  const itemStream = String(classItem.stream || '').trim().toUpperCase();
+  if (itemStream === 'ALL') return true;
+
+  const s = String(stream).trim().toUpperCase();
+  const JEE_GROUP = new Set(['JEE', 'JEE_MAIN', 'JEE_ADVANCED', 'IIT_JEE', 'IIT/JEE', 'ENGINEERING']);
+  const NEET_GROUP = new Set(['NEET', 'PRE_MEDICAL', 'MEDICAL']);
+  const FOUNDATION_GROUP = new Set(['FOUNDATION', 'PNCF', 'OTHER CLASSES', '9TH', '10TH']);
+
+  if (JEE_GROUP.has(s)) return JEE_GROUP.has(itemStream);
+  if (NEET_GROUP.has(s)) return NEET_GROUP.has(itemStream);
+  if (FOUNDATION_GROUP.has(s)) return FOUNDATION_GROUP.has(itemStream);
+  return itemStream === s;
+}
+
 // GET /api/live-classes - List classes with rich calendar, stream & month filters
 router.get('/', (req, res) => {
   try {
@@ -22,29 +39,10 @@ router.get('/', (req, res) => {
     // 1. Open to All Filter
     if (isOpenToAll === 'true') {
       classes = classes.filter(c => c.isOpenToAll === true);
-    } 
-    // 2. Stream Filter (NEET vs JEE aliases)
+    }
+    // 2. Stream Filter (NEET, JEE, Foundation aliases)
     else if (stream && stream !== 'ALL') {
-      const s = stream.toUpperCase();
-      if (s === 'JEE' || s === 'IIT_JEE' || s === 'ENGINEERING') {
-        classes = classes.filter(c =>
-          c.isOpenToAll === true ||
-          c.stream === 'ALL' ||
-          c.stream === 'JEE' ||
-          c.stream === 'JEE_MAIN' ||
-          c.stream === 'JEE_ADVANCED' ||
-          c.stream === 'IIT_JEE'
-        );
-      } else if (s === 'NEET' || s === 'PRE_MEDICAL' || s === 'MEDICAL') {
-        classes = classes.filter(c =>
-          c.isOpenToAll === true ||
-          c.stream === 'ALL' ||
-          c.stream === 'NEET' ||
-          c.stream === 'PRE_MEDICAL'
-        );
-      } else {
-        classes = classes.filter(c => c.isOpenToAll === true || c.stream === 'ALL' || c.stream === s);
-      }
+      classes = classes.filter(c => matchesStreamFilter(c, stream));
     }
 
     // 3. Month Filter (e.g., '2026-10')
@@ -98,8 +96,17 @@ router.get('/', (req, res) => {
 // GET /api/live-classes/open-to-all - Public endpoint for open masterclasses
 router.get('/open-to-all', (req, res) => {
   try {
-    const openClasses = collections.liveClasses.find({ isOpenToAll: true })
-      .filter(c => c.status === 'LIVE' || c.status === 'SCHEDULED');
+    const openClasses = collections.liveClasses
+      .find({ isOpenToAll: true })
+      .filter(c => c.status === 'LIVE' || c.status === 'SCHEDULED')
+      .sort((a, b) => {
+        if (a.status === 'LIVE' && b.status !== 'LIVE') return -1;
+        if (b.status === 'LIVE' && a.status !== 'LIVE') return 1;
+        const dateA = a.date || '';
+        const dateB = b.date || '';
+        if (dateA !== dateB) return dateA.localeCompare(dateB);
+        return (a.startTime || '').localeCompare(b.startTime || '');
+      });
 
     res.json({
       success: true,
@@ -114,18 +121,13 @@ router.get('/open-to-all', (req, res) => {
 // GET /api/live-classes/timetable - Weekly Timetable view
 router.get('/timetable', (req, res) => {
   try {
-    const { stream } = req.query;
+    const { stream, onlyOpen } = req.query;
     let classes = collections.liveClasses.find();
 
-    if (stream && stream !== 'ALL') {
-      const s = stream.toUpperCase();
-      if (s === 'JEE' || s === 'IIT_JEE') {
-        classes = classes.filter(c => c.isOpenToAll === true || c.stream === 'ALL' || c.stream === 'JEE' || c.stream === 'JEE_MAIN' || c.stream === 'JEE_ADVANCED');
-      } else if (s === 'NEET') {
-        classes = classes.filter(c => c.isOpenToAll === true || c.stream === 'ALL' || c.stream === 'NEET' || c.stream === 'PRE_MEDICAL');
-      } else {
-        classes = classes.filter(c => c.isOpenToAll === true || c.stream === 'ALL' || c.stream === s);
-      }
+    if (onlyOpen === 'true') {
+      classes = classes.filter(c => c.isOpenToAll === true);
+    } else if (stream && stream !== 'ALL') {
+      classes = classes.filter(c => matchesStreamFilter(c, stream));
     }
 
     const daysOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -180,6 +182,7 @@ router.post('/', authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher
       classMode,
       gcUrl,
       teacherMessage,
+      status,
       hasTest,
       testDetails
     } = req.body;
@@ -210,7 +213,9 @@ router.post('/', authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher
       dayOfWeek: calculatedDayOfWeek || 'Monday',
       roomName: finalRoomName,
       jitsiUrl,
-      status: 'SCHEDULED',
+      status: ['LIVE', 'SCHEDULED', 'COMPLETED'].includes(String(status || '').toUpperCase())
+        ? String(status).toUpperCase()
+        : 'SCHEDULED',
       isOpenToAll: Boolean(isOpenToAll),
       googleDriveRecordingUrl: googleDriveRecordingUrl || '',
       recordingEmail: recordingEmail || 'recordings@rankerspath.in',

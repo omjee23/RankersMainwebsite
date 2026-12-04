@@ -4,6 +4,13 @@ const { successResponse, errorResponse } = require('../utils/apiResponse');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { JWT_SECRET } = require('../middlewares/authMiddleware');
+const {
+  computeCandidateAttribution,
+  computeAdmissionAttribution,
+  syncEnrollmentAcrossExamRecords,
+  normalizeSource,
+  contactsOverlap
+} = require('../utils/enrollmentAttribution');
 
 /**
  * Get currently active RANKEX Exam ID configured by Admin
@@ -13,6 +20,21 @@ function getActiveRankXExamId() {
                      collections.exams.findOne({ category: 'RANKEX' }) ||
                      collections.exams.findById('test-rankex-2027-class11');
   return activeExam ? activeExam.id : 'test-rankex-2027-class11';
+}
+
+function getConfiguredRankXFee() {
+  const cms = collections.cmsContent.findOne({ id: 'site-cms-content' });
+  const configured = cms?.feeConfig?.rankxFee;
+  return configured !== undefined && configured !== null && !Number.isNaN(Number(configured))
+    ? Number(configured)
+    : 100;
+}
+
+function isRankXPaid(reg, requiredFee = getConfiguredRankXFee()) {
+  if (!reg) return false;
+  if (reg.paymentStatus === 'PAID' || reg.paymentStatus === 'PAID_OR_WAIVED') return true;
+  if (requiredFee <= 0) return true;
+  return Number(reg.feePaid || 0) >= requiredFee;
 }
 
 /**
@@ -121,13 +143,13 @@ async function registerRankX(req, res, next) {
       centreName: isOnline ? 'Rankers Online CBT Examination Hall' : centre.name,
       centreAddress: isOnline ? 'Online Proctored Web Examination Hall' : centre.address,
       city: city || centre.city || 'Indore',
-      examDate: 'Sunday, 18 October 2026',
-      examTiming: isOnline ? 'Flexible 60-Mins Online CBT Window' : '10:00 AM – 11:30 AM',
-      reportingTime: isOnline ? '09:45 AM (System Login)' : '09:15 AM (Campus Gates Open)',
+      examDate: req.body.examDate || registration?.examDate || null,
+      examTiming: req.body.examTiming || registration?.examTiming || (isOnline ? 'Flexible 60-Mins Online CBT Window' : '10:00 AM – 11:30 AM'),
+      reportingTime: isOnline ? 'Anytime within active CBT window' : '09:15 AM (Campus Gates Open)',
       qrCodeDataUrl,
       funnelStatus: '2_FEE_PAID_ADMIT_CARD_ISSUED',
       paymentStatus: 'PAID',
-      feePaid: 100,
+      feePaid: getConfiguredRankXFee(),
       paymentMode,
       transactionId: transactionId || `TXN_RPX_${Date.now()}`,
       orderId: orderId || null,
@@ -146,10 +168,10 @@ async function registerRankX(req, res, next) {
       studentId,
       studentName: studentName || user.fullName,
       mobile: studentMobile,
-      amount: 100,
+      amount: getConfiguredRankXFee(),
       purpose: 'RANKEX_SCHOLARSHIP_EXAM_FEE',
       status: 'SUCCESS',
-      paymentMode: paymentMode || 'RAZORPAY',
+      paymentMode: paymentMode || 'CASHFREE',
       transactionId: regData.transactionId,
       metadata: {
         rollNumber,
@@ -206,15 +228,29 @@ async function studentRankXLogin(req, res, next) {
     const cleanInput = String(email).trim().toLowerCase();
     const cleanMobile = String(email).trim().replace(/\D/g, '').slice(-10);
 
-    let user = collections.users.findOne({ email: cleanInput });
+    const STAFF_ROLES = new Set(['admin', 'superadmin', 'faculty', 'teacher', 'staff']);
+    const isStaff = (u) => u && STAFF_ROLES.has(String(u.role || '').trim().toLowerCase());
+    const allUsers = collections.users.find();
+    const studentUsers = allUsers.filter((u) => !isStaff(u));
+
+    let user = studentUsers.find((u) => u.email && String(u.email).trim().toLowerCase() === cleanInput);
     if (!user && cleanMobile.length === 10) {
-      user = collections.users.findOne({ mobile: cleanMobile });
+      user = studentUsers.find((u) => u.mobile && String(u.mobile).replace(/\D/g, '').slice(-10) === cleanMobile);
     }
     if (!user) {
-      user = collections.users.find().find(u => u.studentId && u.studentId.toLowerCase() === cleanInput);
+      user = studentUsers.find((u) => u.studentId && String(u.studentId).trim().toLowerCase() === cleanInput);
     }
 
     if (!user) {
+      const matchedStaff = allUsers.find(
+        (u) =>
+          isStaff(u) &&
+          ((u.email && String(u.email).trim().toLowerCase() === cleanInput) ||
+            (cleanMobile.length === 10 && u.mobile && String(u.mobile).replace(/\D/g, '').slice(-10) === cleanMobile))
+      );
+      if (matchedStaff) {
+        return errorResponse(res, 'Admin / Faculty accounts cannot log in on the RANKEX Student Portal.', 403);
+      }
       return errorResponse(res, 'No RANKEX account found with this email or mobile. Please sign up first.', 401);
     }
 
@@ -249,10 +285,13 @@ async function studentRankXLogin(req, res, next) {
       { expiresIn: '30d' }
     );
 
+    const rankxFee = getConfiguredRankXFee();
     return successResponse(res, 'RANKEX Login successful', {
       user,
       token,
       registration: registration || null,
+      isPaid: isRankXPaid(registration, rankxFee),
+      rankxFee,
       examId: getActiveRankXExamId()
     });
   } catch (err) {
@@ -297,6 +336,31 @@ async function studentRankXSignup(req, res, next) {
       signupAt: new Date().toISOString()
     });
 
+    // Create initial signed-up lead record in RANKEX funnel (unpaid until fee is completed)
+    let registration = collections.rankXRegistrations.findOne({ mobile: cleanMobile }) ||
+                       collections.rankXRegistrations.findOne({ email: cleanEmail });
+    if (!registration) {
+      const regCount = collections.rankXRegistrations.countDocuments() + 1;
+      registration = collections.rankXRegistrations.create({
+        studentId: user.id,
+        rollNumber: `RPX-2027-${String(regCount).padStart(4, '0')}`,
+        studentName: user.fullName,
+        mobile: cleanMobile,
+        email: cleanEmail,
+        targetClass,
+        stream,
+        funnelStatus: '1_SIGNED_UP_ONLY',
+        paymentStatus: 'PENDING',
+        attendanceStatus: 'PENDING',
+        feePaid: 0,
+        examMode: 'ONLINE',
+        centreName: 'Rankers Online CBT Examination Hall',
+        examDate: null,
+        examTiming: null,
+        registeredAt: new Date().toISOString()
+      });
+    }
+
     const token = jwt.sign(
       {
         id: user.id,
@@ -310,9 +374,13 @@ async function studentRankXSignup(req, res, next) {
       { expiresIn: '30d' }
     );
 
+    const rankxFee = getConfiguredRankXFee();
     return successResponse(res, 'RANKEX Student account created successfully', {
       user,
       token,
+      registration,
+      isPaid: isRankXPaid(registration, rankxFee),
+      rankxFee,
       examId: getActiveRankXExamId()
     }, 201);
   } catch (err) {
@@ -342,7 +410,7 @@ async function scheduleRankXSlot(req, res, next) {
       reg = collections.rankXRegistrations.findOne({ mobile: queryMobile });
     }
 
-    const dateVal = scheduledDate || 'Sunday, 18 October 2026';
+    const dateVal = scheduledDate || null;
     const timeVal = scheduledTimeSlot || (examMode === 'ONLINE' ? 'Flexible 60-Mins Online CBT Window' : '10:00 AM – 11:30 AM');
 
     if (!reg) {
@@ -393,21 +461,29 @@ async function scheduleRankXSlot(req, res, next) {
 async function checkRankXFeeStatus(req, res, next) {
   try {
     const { mobile } = req.params;
-    if (!mobile) {
-      return errorResponse(res, 'Mobile number required', 400);
+    const cleanMobile = mobile ? String(mobile).replace(/\D/g, '').slice(-10) : '';
+    const studentId = req.user ? req.user.id : null;
+
+    if (!cleanMobile && !studentId) {
+      return errorResponse(res, 'Mobile number or student session required', 400);
     }
 
-    const reg = collections.rankXRegistrations.findOne({ mobile });
-    const isPaid = Boolean(
-      reg && (
-        reg.paymentStatus === 'PAID' ||
-        reg.paymentStatus === 'PAID_OR_WAIVED' ||
-        (reg.feePaid && reg.feePaid >= 100)
-      )
-    );
+    let reg = null;
+    if (studentId) {
+      reg = collections.rankXRegistrations.findOne({ studentId });
+    }
+    if (!reg && cleanMobile) {
+      reg = collections.rankXRegistrations.find().find(
+        (r) => r.mobile && String(r.mobile).replace(/\D/g, '').slice(-10) === cleanMobile
+      ) || null;
+    }
+
+    const rankxFee = getConfiguredRankXFee();
+    const isPaid = isRankXPaid(reg, rankxFee);
 
     return successResponse(res, 'RankX Fee status checked', {
       isPaid,
+      rankxFee,
       registration: reg || null,
       examId: getActiveRankXExamId()
     });
@@ -423,32 +499,60 @@ async function checkRankXFeeStatus(req, res, next) {
 async function getRankXNotifications(req, res, next) {
   try {
     const { mobile } = req.params;
-    const notifications = [
-      {
-        id: 'notif-rankx-slot',
-        title: '🗓️ RANKEX Slot Rescheduling Available',
-        message: 'You can reschedule your online/offline examination date and timing window anytime before the test starts.',
-        timestamp: new Date().toISOString(),
-        type: 'SLOT',
+    const cleanMobile = mobile ? String(mobile).replace(/\D/g, '').slice(-10) : '';
+    const reg = cleanMobile
+      ? collections.rankXRegistrations.find().find(
+          (r) => r.mobile && String(r.mobile).replace(/\D/g, '').slice(-10) === cleanMobile
+        )
+      : null;
+
+    const rankxFee = getConfiguredRankXFee();
+    const paid = isRankXPaid(reg, rankxFee);
+    const activeExam = collections.exams.findById(getActiveRankXExamId());
+
+    const notifications = [];
+
+    if (!paid) {
+      notifications.push({
+        id: 'notif-rankx-fee-pending',
+        title: `Registration Fee Pending (₹${rankxFee})`,
+        message: `You can explore syllabus, pattern & prep material in the portal. Complete ₹${rankxFee} payment to unlock your Official Admit Card and CBT Exam Hall.`,
+        timestamp: reg?.registeredAt || new Date().toISOString(),
+        type: 'PAYMENT',
         unread: true
-      },
-      {
-        id: 'notif-rankx-materials',
-        title: '📚 RANKEX 2027 Diagnostic Question Papers Ready',
-        message: 'Download official RANKEX mock test papers and Kota formula sheets to prepare before launching the CBT exam.',
-        timestamp: new Date(Date.now() - 3600000).toISOString(),
-        type: 'STUDY',
+      });
+    } else {
+      notifications.push({
+        id: 'notif-rankx-fee-paid',
+        title: 'Official Admit Card & CBT Exam Hall Unlocked',
+        message: `Roll No ${reg?.rollNumber || 'Issued'} is active. Launch the Online CBT Exam Hall anytime during your chosen window.`,
+        timestamp: reg?.updatedAt || reg?.registeredAt || new Date().toISOString(),
+        type: 'ADMIT_CARD',
         unread: false
-      },
-      {
-        id: 'notif-rankx-pattern',
-        title: '🏆 RANKEX All-India Scholarship Pattern',
-        message: 'RANKEX consists of 40 questions across Physics, Chemistry, Maths/Biology & Aptitude (160 Marks, 60 Minutes, +4 / -1).',
-        timestamp: new Date(Date.now() - 86400000).toISOString(),
-        type: 'SCHOLARSHIP',
+      });
+    }
+
+    if (reg?.examDate) {
+      notifications.push({
+        id: 'notif-rankx-slot-confirmed',
+        title: `Exam Slot Scheduled: ${reg.examDate}`,
+        message: `Window: ${reg.examTiming || 'Flexible CBT Window'}. You can reschedule before starting the test.`,
+        timestamp: reg.rescheduledAt || reg.updatedAt || new Date().toISOString(),
+        type: 'SLOT',
+        unread: !paid
+      });
+    }
+
+    if (activeExam) {
+      notifications.push({
+        id: `notif-rankx-paper-${activeExam.id}`,
+        title: `Active Paper: ${activeExam.title}`,
+        message: `${activeExam.totalQuestions || 40} Questions • ${activeExam.totalMarks || 160} Marks • ${activeExam.durationMinutes || 60} Minutes CBT.`,
+        timestamp: activeExam.updatedAt || activeExam.createdAt || new Date().toISOString(),
+        type: 'EXAM',
         unread: false
-      }
-    ];
+      });
+    }
 
     return successResponse(res, 'Notifications retrieved', { notifications });
   } catch (err) {
@@ -465,9 +569,11 @@ async function getRankXCommandCenterData(req, res, next) {
     const { month = 'ALL' } = req.query; // 'ALL', '2026-10', '2026-09'
 
     const allRegistrations = collections.rankXRegistrations.find();
+    const allRsatRegistrations = collections.rsatRegistrations.find();
     const allExams = collections.exams.find();
     const allSubmissions = collections.examSubmissions.find();
     const allAdmissions = collections.admissions.find();
+    const allUsers = collections.users.find();
 
     // 1. Gather all available months from registrations
     const monthsSet = new Set();
@@ -511,12 +617,13 @@ async function getRankXCommandCenterData(req, res, next) {
         (reg.rollNumber && s.rollNumber === reg.rollNumber)
       );
 
-      // Find admission for this candidate
-      const admission = allAdmissions.find(a =>
-        (a.studentMobile && (a.studentMobile === reg.mobile || a.parentMobile === reg.mobile)) ||
-        (reg.email && a.email && a.email.toLowerCase() === reg.email.toLowerCase()) ||
-        (a.admissionSource === 'RANKEX' && (a.studentMobile === reg.mobile || (a.officeRemarks && a.officeRemarks.includes(reg.rollNumber))))
-      );
+      // Cross-exam & enrollment attribution (RSAT / RANKEX / BOTH / DIRECT)
+      const attr = computeCandidateAttribution(reg, {
+        rsatList: allRsatRegistrations,
+        rankxList: allRegistrations,
+        admissionsList: allAdmissions,
+        usersList: allUsers
+      });
 
       const isPaid = (reg.paymentStatus === 'PAID' || reg.paymentStatus === 'PAID_OR_WAIVED' || (reg.feePaid && reg.feePaid >= 100));
       const hasScheduled = !!(reg.examDate || reg.examTiming);
@@ -530,7 +637,7 @@ async function getRankXCommandCenterData(req, res, next) {
       const pct = submission ? (submission.percentage ?? submission.scorePercentage ?? 0) : (reg.percentage || 0);
       const scholarship = submission?.scholarshipPercent || reg.scholarshipPercent || 0;
       const hasPassed = (scholarship >= 25) || (pct >= 40) || (reg.scholarshipPercent && reg.scholarshipPercent >= 25);
-      const isEnrolled = !!(admission && admission.status === 'APPROVED');
+      const isEnrolled = attr.isEnrolled;
 
       if (isPaid || hasScheduled) paidOrScheduledCount++;
       if (hasAttempted) attemptedCount++;
@@ -563,7 +670,7 @@ async function getRankXCommandCenterData(req, res, next) {
         schoolName: reg.schoolName || '',
         examMode: reg.examMode || 'ONLINE',
         centreName: reg.centreName || 'Online CBT Examination Hall',
-        examDate: reg.examDate || 'Sunday, 18 October 2026',
+        examDate: reg.examDate || 'Not Scheduled',
         examTiming: reg.examTiming || 'Flexible 60-Mins Online CBT Window',
         rescheduleCount: reg.rescheduleCount || 0,
         rescheduledAt: reg.rescheduledAt || null,
@@ -575,16 +682,15 @@ async function getRankXCommandCenterData(req, res, next) {
         totalMarks,
         accuracy,
         scholarshipPercent: scholarship,
+        officeNotes: reg.officeNotes || '',
+        inRsat: attr.inRsat,
+        inRankx: attr.inRankx,
+        enrollmentSource: attr.enrollmentSource,
+        admissionSource: attr.enrollmentSource,
         hasAttempted,
         hasPassed,
         isEnrolled,
-        enrolledInfo: isEnrolled ? {
-          admissionNo: admission.applicationNo,
-          studentId: admission.studentId,
-          batchName: admission.batchName || `${reg.stream} Achiever Batch 2026-27`,
-          centre: admission.centre || 'Vijay Nagar Main Campus',
-          enrolledAt: admission.enrolledAt || admission.updatedAt
-        } : null,
+        enrolledInfo: attr.enrolledInfo,
         registeredAt: reg.registeredAt || reg.createdAt
       };
     });
@@ -606,26 +712,56 @@ async function getRankXCommandCenterData(req, res, next) {
       createdAt: p.createdAt || '2026-09-01T00:00:00Z'
     }));
 
-    // 5. Enrolled students attributed to RANKEX
-    const enrolledStudents = allAdmissions.filter(a =>
-      a.status === 'APPROVED' &&
-      (a.admissionSource === 'RANKEX' ||
-       (a.officeRemarks && a.officeRemarks.toUpperCase().includes('RANKEX')) ||
-       allRegistrations.some(r => r.mobile === a.studentMobile || r.mobile === a.parentMobile))
-    ).map(a => ({
-      id: a.id,
-      applicationNo: a.applicationNo,
-      studentName: `${a.firstName || ''} ${a.lastName || ''}`.trim(),
-      mobile: a.studentMobile || a.parentMobile,
-      email: a.email,
-      stream: a.stream,
-      targetClass: a.targetClass,
-      centre: a.centre || 'Vijay Nagar Main Campus',
-      studentId: a.studentId,
-      scholarshipApplied: a.scholarshipEligibility || '75% (RANKEX)',
-      batchName: a.batchName || 'Achiever Leader Batch 2026-27',
-      admissionSource: 'RANKEX'
-    }));
+    // 5. Enrolled students attributed to RANKEX (includes RANKEX & BOTH)
+    const enrolledFromAdm = allAdmissions
+      .filter((a) => {
+        const isAdmEnrolled = a.isEnrolled || ['APPROVED', 'FEE_PAID', 'ENROLLED'].includes(String(a.status || '').toUpperCase());
+        if (!isAdmEnrolled) return false;
+        const admAttr = computeAdmissionAttribution(a, {
+          rsatList: allRsatRegistrations,
+          rankxList: allRegistrations
+        });
+        return admAttr.admissionSource === 'RANKEX' || admAttr.admissionSource === 'BOTH' || admAttr.hasRankx;
+      })
+      .map((a) => {
+        const admAttr = computeAdmissionAttribution(a, {
+          rsatList: allRsatRegistrations,
+          rankxList: allRegistrations
+        });
+        return {
+          id: a.id,
+          applicationNo: a.applicationNo,
+          studentName: `${a.firstName || ''} ${a.lastName || ''}`.trim(),
+          mobile: a.studentMobile || a.parentMobile,
+          email: a.email,
+          stream: a.stream,
+          targetClass: a.targetClass,
+          centre: a.centre || 'Vijay Nagar Main Campus',
+          studentId: a.studentId,
+          scholarshipApplied: a.scholarshipEligibility || '75% (RANKEX)',
+          batchName: a.batchName || 'Achiever Leader Batch 2026-27',
+          admissionSource: admAttr.admissionSource
+        };
+      });
+
+    const extraEnrolled = candidates
+      .filter((c) => c.isEnrolled && !enrolledFromAdm.some((e) => contactsOverlap(e, c)))
+      .map((c) => ({
+        id: c.id,
+        applicationNo: c.enrolledInfo?.admissionNo || c.rollNumber,
+        studentName: c.studentName,
+        mobile: c.mobile,
+        email: c.email,
+        stream: c.stream,
+        targetClass: c.targetClass,
+        centre: c.enrolledInfo?.centre || c.centreName || 'Vijay Nagar Main Campus',
+        studentId: c.enrolledInfo?.studentId || c.studentId || c.rollNumber,
+        scholarshipApplied: `${c.scholarshipPercent || 0}% (RANKEX)`,
+        batchName: c.enrolledInfo?.batchName || `${c.stream} Achiever Batch 2026-27`,
+        admissionSource: c.enrollmentSource || 'RANKEX'
+      }));
+
+    const enrolledStudents = [...enrolledFromAdm, ...extraEnrolled];
 
     return successResponse(res, 'RANKEX Command Center data retrieved', {
       selectedMonth: month,
@@ -751,6 +887,108 @@ async function setActiveRankXPaper(req, res, next) {
   }
 }
 
+/**
+ * Admin: Update / Edit RANKEX Candidate Details & Enrollment Status
+ * Endpoint: PUT /api/rankx/candidate/:id
+ */
+async function updateRankXCandidate(req, res, next) {
+  try {
+    const { id } = req.params;
+    const existing = collections.rankXRegistrations.findById(id);
+    if (!existing) {
+      return errorResponse(res, 'RANKEX candidate not found', 404);
+    }
+
+    const allowedFields = [
+      'studentName',
+      'mobile',
+      'email',
+      'stream',
+      'targetClass',
+      'schoolName',
+      'rollNumber',
+      'examMode',
+      'centreName',
+      'examDate',
+      'examTiming',
+      'paymentStatus',
+      'feePaid',
+      'scholarshipPercent',
+      'isEnrolled',
+      'batchName',
+      'admissionNo',
+      'officeNotes'
+    ];
+
+    const patch = {};
+    allowedFields.forEach((key) => {
+      if (req.body[key] !== undefined) {
+        patch[key] = req.body[key];
+      }
+    });
+
+    if (req.body.admissionSource !== undefined) {
+      patch.admissionSource = normalizeSource(req.body.admissionSource, 'RANKEX');
+    }
+    if (patch.feePaid !== undefined) {
+      patch.feePaid = Number(patch.feePaid) || 0;
+    }
+    if (patch.scholarshipPercent !== undefined) {
+      patch.scholarshipPercent = Number(patch.scholarshipPercent) || 0;
+    }
+    if (patch.isEnrolled !== undefined) {
+      patch.isEnrolled = Boolean(patch.isEnrolled);
+      if (patch.isEnrolled && !existing.enrolledAt) {
+        patch.enrolledAt = new Date().toISOString();
+      }
+    }
+
+    const updated = collections.rankXRegistrations.findByIdAndUpdate(id, patch);
+
+    if (patch.isEnrolled !== undefined || patch.admissionSource !== undefined || patch.batchName !== undefined) {
+      syncEnrollmentAcrossExamRecords({
+        mobile: updated.mobile,
+        email: updated.email,
+        studentId: updated.studentId,
+        admissionNo: updated.admissionNo,
+        batchName: updated.batchName,
+        centre: updated.centreName,
+        admissionSource: updated.admissionSource,
+        isEnrolled: Boolean(updated.isEnrolled)
+      });
+
+      const matchedAdmissions = collections.admissions.find().filter((a) => contactsOverlap(updated, a));
+      matchedAdmissions.forEach((a) => {
+        collections.admissions.findByIdAndUpdate(a.id, {
+          ...(updated.admissionSource ? { admissionSource: updated.admissionSource } : {}),
+          ...(patch.isEnrolled !== undefined ? { isEnrolled: patch.isEnrolled } : {})
+        });
+      });
+    }
+
+    return successResponse(res, 'RANKEX candidate updated successfully', updated);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Admin: Delete RANKEX Candidate Record
+ * Endpoint: DELETE /api/rankx/candidate/:id
+ */
+async function deleteRankXCandidate(req, res, next) {
+  try {
+    const { id } = req.params;
+    const removed = collections.rankXRegistrations.deleteById(id);
+    if (!removed) {
+      return errorResponse(res, 'RANKEX candidate not found', 404);
+    }
+    return successResponse(res, 'RANKEX candidate deleted successfully', { id });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   getCentres,
   registerRankX,
@@ -762,5 +1000,7 @@ module.exports = {
   getRankXNotifications,
   getRankXCommandCenterData,
   createRankXPaper,
-  setActiveRankXPaper
+  setActiveRankXPaper,
+  updateRankXCandidate,
+  deleteRankXCandidate
 };

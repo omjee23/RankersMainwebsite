@@ -167,6 +167,49 @@ export const api = {
     }
   },
 
+  // Logged-in Student - Change Password using Current Password
+  async changeStudentPassword({ currentPassword, newPassword, confirmPassword }) {
+    try {
+      const token = localStorage.getItem('rp_student_token');
+      const res = await fetch(`${API_BASE_URL}/auth/student-change-password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error changing password' };
+    }
+  },
+
+  // Logged-in Student - Update Registered Email ID
+  async updateStudentEmail(email) {
+    try {
+      const token = localStorage.getItem('rp_student_token');
+      const res = await fetch(`${API_BASE_URL}/auth/student-update-email`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+      if (data?.success && data?.data?.user) {
+        try {
+          const prev = JSON.parse(localStorage.getItem('rp_student_user') || '{}');
+          localStorage.setItem('rp_student_user', JSON.stringify({ ...prev, ...data.data.user }));
+        } catch {}
+      }
+      return data;
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error updating email' };
+    }
+  },
+
   // Website Contact / Callback Enquiry
   async submitEnquiry(payload) {
     try {
@@ -184,7 +227,7 @@ export const api = {
   // CMS
   async getCMSContent() {
     try {
-      const res = await fetch(`${API_BASE_URL}/cms`);
+      const res = await fetch(`${API_BASE_URL}/cms`, { cache: 'no-store' });
       return await res.json();
     } catch (err) {
       return {
@@ -193,6 +236,10 @@ export const api = {
           bannerNotice: 'Admissions Open for NEET & IIT-JEE 2026-27 | RANKEX Scholarship Test Registrations Open!',
           nextBatchDate: '24 June 2026',
           dropperBatchAlert: 'NEET Dropper Batch starting 24 June 2026. Limited seats per batch (30–40 students).',
+          instituteQuote: 'Student aur parents ka vishwas — RankersPath banaye har baccha khaas',
+          jeeFee: '₹1,10,000 / Year',
+          neetFee: '₹1,05,000 / Year',
+          foundationFee: '₹55,000 / Year',
           helplinePhone: '9131435511',
           whatsappNumber: '919131435511'
         }
@@ -203,7 +250,7 @@ export const api = {
   // Courses
   async getCourses() {
     try {
-      const res = await fetch(`${API_BASE_URL}/courses`);
+      const res = await fetch(`${API_BASE_URL}/courses`, { cache: 'no-store' });
       return await res.json();
     } catch (err) {
       console.warn('Courses API offline, using local defaults:', err.message);

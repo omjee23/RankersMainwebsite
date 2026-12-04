@@ -60,6 +60,11 @@ const DEFAULT_FACULTIES = {
     'Er. Abhishek Sir (Ex-Kota - Maths)',
     'Dr. S. K. Verma (Kota Veteran - Chemistry)',
     'Dr. Sandeep Patidar (Doctorate Chem)'
+  ],
+  FOUNDATION: [
+    'Rankers Foundation Faculty (Science)',
+    'Er. Bhaskar Patel (Maths Olympiad Mentor)',
+    'Mental Ability & NTSE Lead Mentor'
   ]
 };
 
@@ -68,11 +73,11 @@ export default function ClassCalendarDesk() {
   const [loading, setLoading] = useState(false);
 
   // Filters & State
-  const [activeStream, setActiveStream] = useState('NEET'); // 'NEET' or 'JEE'
+  const [activeStream, setActiveStream] = useState('NEET'); // 'NEET' | 'JEE' | 'FOUNDATION'
   const [batchFilter, setBatchFilter] = useState('ALL');
   const [viewMode, setViewMode] = useState('calendar'); // 'calendar' or 'agenda'
-  const [selectedYear, setSelectedYear] = useState(2026);
-  const [selectedMonth, setSelectedMonth] = useState(10); // 10 = October
+  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState(() => new Date().getMonth() + 1);
 
   // Modals
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -158,12 +163,18 @@ export default function ClassCalendarDesk() {
     const d = new Date(targetDate + 'T00:00:00Z');
     const dayName = d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
 
+    const targetStreamFaculty = DEFAULT_FACULTIES[activeStream] || DEFAULT_FACULTIES.NEET;
     setFormData({
       title: '',
-      subject: activeStream === 'NEET' ? 'Biology' : 'Mathematics',
+      subject: activeStream === 'NEET' ? 'Biology' : activeStream === 'FOUNDATION' ? 'Physics' : 'Mathematics',
       stream: activeStream,
-      targetBatch: activeStream === 'NEET' ? 'Class 11 Leader NEET' : 'Super 30 IIT-JEE',
-      facultyName: DEFAULT_FACULTIES[activeStream][0] || 'Rankers Faculty Team',
+      targetBatch:
+        activeStream === 'NEET'
+          ? 'Class 11 Leader NEET'
+          : activeStream === 'FOUNDATION'
+          ? 'Super-30 Foundation (9th/10th)'
+          : 'Super 30 IIT-JEE',
+      facultyName: targetStreamFaculty[0] || 'Rankers Faculty Team',
       date: targetDate,
       startTime: '09:00 AM',
       endTime: '10:30 AM',
@@ -445,6 +456,18 @@ export default function ClassCalendarDesk() {
           >
             <BookOpen className="w-4 h-4" />
             <span>IIT-JEE Engineering</span>
+          </button>
+
+          <button
+            onClick={() => setActiveStream('FOUNDATION')}
+            className={`px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition flex items-center gap-2 ${
+              activeStream === 'FOUNDATION'
+                ? 'bg-amber-500 text-brand-navy shadow-md'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>Foundation (9th/10th)</span>
           </button>
         </div>
 
@@ -793,6 +816,15 @@ export default function ClassCalendarDesk() {
                         <option value="Chemistry">Chemistry</option>
                         <option value="Full Syllabus Test">Full Syllabus (Test Day)</option>
                       </>
+                    ) : activeStream === 'FOUNDATION' ? (
+                      <>
+                        <option value="Physics">Physics</option>
+                        <option value="Chemistry">Chemistry</option>
+                        <option value="Mathematics">Mathematics</option>
+                        <option value="Biology">Biology</option>
+                        <option value="Mental Ability (MAT)">Mental Ability (MAT)</option>
+                        <option value="Foundation Test">Foundation Unit Test</option>
+                      </>
                     ) : (
                       <>
                         <option value="Mathematics">Mathematics</option>
@@ -809,7 +841,13 @@ export default function ClassCalendarDesk() {
                   <input
                     type="text"
                     disabled
-                    value={activeStream === 'NEET' ? 'NEET-UG (Medical)' : 'IIT-JEE (Engineering)'}
+                    value={
+                      activeStream === 'NEET'
+                        ? 'NEET-UG (Medical)'
+                        : activeStream === 'FOUNDATION'
+                        ? 'Foundation (9th / 10th)'
+                        : 'IIT-JEE (Engineering)'
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 font-bold text-slate-700"
                   />
                 </div>

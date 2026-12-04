@@ -11,7 +11,9 @@ const {
   getRankXNotifications,
   getRankXCommandCenterData,
   createRankXPaper,
-  setActiveRankXPaper
+  setActiveRankXPaper,
+  updateRankXCandidate,
+  deleteRankXCandidate
 } = require('../controllers/rankXController');
 const { uploadOfflineMarksCSV, getRankXResult } = require('../controllers/offlineMarksController');
 const { authMiddleware, optionalAuthMiddleware } = require('../middlewares/authMiddleware');
@@ -28,7 +30,7 @@ router.post('/student-signup', studentRankXSignup);
 router.post('/register', optionalAuthMiddleware, registerRankX);
 router.get('/my-registration', authMiddleware, getMyRankX);
 router.post('/schedule-slot', optionalAuthMiddleware, scheduleRankXSlot);
-router.get('/fee-status/:mobile', checkRankXFeeStatus);
+router.get('/fee-status/:mobile', optionalAuthMiddleware, checkRankXFeeStatus);
 router.get('/notifications/:mobile', getRankXNotifications);
 
 // Unified Admin RANKEX Command Centre
@@ -36,6 +38,8 @@ const adminOnly = [authMiddleware, roleMiddleware(['admin', 'superadmin', 'teach
 router.get('/command-center', ...adminOnly, getRankXCommandCenterData);
 router.post('/create-paper', ...adminOnly, createRankXPaper);
 router.put('/set-active-paper/:id', ...adminOnly, setActiveRankXPaper);
+router.put('/candidate/:id', ...adminOnly, updateRankXCandidate);
+router.delete('/candidate/:id', ...adminOnly, deleteRankXCandidate);
 
 // Admin / Teacher: Upload marksheet CSV
 router.post(

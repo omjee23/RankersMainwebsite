@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
-  Award,
-  MapPin,
+  Check,
   CheckCircle2,
   Printer,
   Calendar,
@@ -14,16 +13,14 @@ import {
   Lock,
   ShieldCheck,
   Zap,
-  Sparkles,
   ArrowRight,
-  ExternalLink,
   LogIn,
   UserPlus,
   Eye,
   EyeOff,
-  UserCheck,
   Mail,
-  LogOut
+  LogOut,
+  Pencil
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { api } from '../services/api';
@@ -56,6 +53,17 @@ export default function RankXModal({
   const [selectedUpiApp, setSelectedUpiApp] = useState('Google Pay');
   const [selectedBank, setSelectedBank] = useState('HDFC Bank');
   const [feeConfig, setFeeConfig] = useState(null);
+  const [paymentError, setPaymentError] = useState('');
+  const dialogPanelRef = useRef(null);
+  const pressedOutsideRef = useRef(false);
+
+  const hasPaidRegistration = (reg) =>
+    Boolean(
+      reg &&
+        (reg.paymentStatus === 'PAID' ||
+          reg.paymentStatus === 'PAID_OR_WAIVED' ||
+          Number(reg.feePaid || 0) > 0)
+    );
 
   // Load Admin-configured fee structure
   useEffect(() => {
@@ -104,19 +112,40 @@ export default function RankXModal({
         if (user.email) setAuthEmail(user.email);
       }
 
-      // Check if student already has a registered RANKEX admit card
+      // Check if student already has a PAID registered RANKEX admit card
       api.getMyRankX().then(res => {
-        if (res.data) {
+        if (res.data && hasPaidRegistration(res.data)) {
           setAdmitCard(res.data);
           setStep('ADMIT_CARD');
+        } else if (user) {
+          setStep('PAYMENT');
         }
-      }).catch(e => console.warn('getMyRankX error:', e));
+      }).catch(e => {
+        console.warn('getMyRankX error:', e);
+        if (user) setStep('PAYMENT');
+      });
     } else {
       setStep('FORM');
       setAuthError('');
+      setPaymentError('');
       setLoading(false);
     }
   }, [isOpen, user]);
+
+  useEffect(() => {
+    setPaymentError('');
+  }, [step, paymentMethod, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !loading && !authLoading) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, loading, authLoading, onClose]);
 
   const handleStudentLogin = async (e) => {
     if (e) e.preventDefault();
@@ -141,8 +170,8 @@ export default function RankXModal({
           stream: res.data.user.targetStream || prev.stream,
           targetClass: res.data.user.targetClass || prev.targetClass
         }));
-        // If user already has an admit card or completed registration, offer dashboard
-        if (res.data.registration) {
+        // Only open Admit Card immediately if registration fee is actually PAID
+        if (res.data.registration && hasPaidRegistration(res.data.registration)) {
           setAdmitCard(res.data.registration);
           setStep('ADMIT_CARD');
           return;
@@ -221,18 +250,20 @@ export default function RankXModal({
   // Step 1: Form Validation & Transition to Payment (For logged in user)
   const handleFormSubmit = (e) => {
     e.preventDefault();
+    setAuthError('');
     if (!formData.studentName.trim()) {
-      alert('Please enter student full name');
+      setAuthError('Please enter student full name.');
       return;
     }
     if (!formData.mobile || formData.mobile.length < 10) {
-      alert('Please enter a valid 10-digit mobile number');
+      setAuthError('Please enter a valid 10-digit mobile number.');
       return;
     }
     setStep('PAYMENT');
   };
 
   const handleProcessCashfreePayment = async () => {
+    setPaymentError('');
     setLoading(true);
     try {
       const studentName = formData.studentName || user?.fullName || 'RANKEX Aspirant';
@@ -319,17 +350,18 @@ export default function RankXModal({
           // ignore
         }
       } else {
-        alert(res.message || 'Registration recording failed.');
+        setPaymentError(res.message || 'Registration recording failed.');
       }
     } catch (err) {
       console.error('Cashfree payment failed:', err);
-      alert('Cashfree Payment failed: ' + (err.message || 'Please try again'));
+      setPaymentError(err.message || 'Cashfree payment could not be completed. Please try again.');
       setLoading(false);
     }
   };
 
   // Step 2B: Instant Demo / Test Payment (For quick evaluation without actual banking)
   const handleInstantTestPayment = async (mode = 'UPI_TEST') => {
+    setPaymentError('');
     setLoading(true);
     const fakeTxnId = `TXN_TEST_${Date.now()}`;
 
@@ -352,11 +384,11 @@ export default function RankXModal({
         setStep('ADMIT_CARD');
         confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
       } else {
-        alert(res.message || 'Registration failed');
+        setPaymentError(res.message || 'Registration failed');
       }
     } catch (e) {
       setLoading(false);
-      alert('Registration error: ' + e.message);
+      setPaymentError(e.message || 'Registration failed.');
     }
   };
 
@@ -364,38 +396,109 @@ export default function RankXModal({
     window.print();
   };
 
+  const rankxStepsMeta = [
+    { key: 'FORM', label: user ? 'Details' : 'Account' },
+    { key: 'PAYMENT', label: `Pay ₹${rankxFeeAmount}` },
+    { key: 'ADMIT_CARD', label: 'Admit Card & CBT' }
+  ];
+  const rankxCurrentIdx = Math.max(0, rankxStepsMeta.findIndex((s) => s.key === step));
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in">
-      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-6 max-h-[92vh] flex flex-col">
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overscroll-contain animate-in fade-in"
+      onPointerDown={(e) => {
+        pressedOutsideRef.current = e.target === e.currentTarget;
+      }}
+      onPointerUp={(e) => {
+        if (pressedOutsideRef.current && e.target === e.currentTarget && !loading && !authLoading) {
+          onClose();
+        }
+        pressedOutsideRef.current = false;
+      }}
+    >
+      <div
+        ref={dialogPanelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rankx-modal-title"
+        className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden max-h-[92vh] flex flex-col"
+      >
         
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-brand-navy to-brand-navyCard p-4 sm:p-5 text-white flex items-center justify-between border-b border-brand-yellow/30 flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="bg-white/95 px-2.5 py-1 rounded-xl shadow-xs inline-flex items-center">
-              <RankexLogo className="h-7 sm:h-8 w-auto" />
+        <div className="bg-gradient-to-r from-[#09122c] via-brand-navy to-[#132557] px-5 sm:px-6 py-4 text-white flex items-center justify-between gap-4 border-b border-white/10 flex-shrink-0">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="bg-white px-2.5 py-1.5 rounded-xl shadow-xs inline-flex items-center flex-shrink-0">
+              <RankexLogo className="h-6 w-auto" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] uppercase font-black tracking-widest text-brand-yellow bg-white/10 px-2.5 py-0.5 rounded-full">
-                  Scholarship Entrance Exam &bull; Online &amp; Offline
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-brand-yellow">
+                  <RankexBrandText suffix="2027" isDark={true} />
+                </span>
+                <span className="text-[10px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/25 px-2 py-0.5 rounded-full tabular-nums">
+                  ₹{rankxFeeAmount} Adjustable Fee
                 </span>
               </div>
-              <h3 className="text-lg sm:text-xl font-black text-white">
-                <RankexBrandText suffix="2027 Examination Registration" isDark={true} />
-              </h3>
+              <h1 id="rankx-modal-title" className="text-base sm:text-lg font-extrabold text-white mt-0.5 truncate">
+                {step === 'FORM' && 'RANKEX Scholarship Registration'}
+                {step === 'PAYMENT' && 'Complete Registration Payment'}
+                {step === 'ADMIT_CARD' && 'Admit Card & CBT Exam Hall'}
+              </h1>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition cursor-pointer"
-            title="Close"
+            disabled={loading}
+            aria-label="Close RANKEX modal"
+            className="p-2 rounded-xl hover:bg-white/10 text-slate-300 hover:text-white transition cursor-pointer flex-shrink-0 disabled:opacity-40"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
+        {/* Sleek Segmented Progress Rail */}
+        <div className="bg-slate-50 px-4 sm:px-6 py-3 border-b border-slate-200/80 flex-shrink-0">
+          <ol className="flex items-center w-full" aria-label="RANKEX steps">
+            {rankxStepsMeta.map((item, idx) => {
+              const isCompleted = idx < rankxCurrentIdx;
+              const isActive = idx === rankxCurrentIdx;
+              return (
+                <li
+                  key={item.key}
+                  className={`flex items-center ${idx < rankxStepsMeta.length - 1 ? 'flex-1' : ''}`}
+                >
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <span
+                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition tabular-nums ${
+                        isCompleted
+                          ? 'bg-emerald-600 text-white'
+                          : isActive
+                          ? 'bg-brand-navy text-brand-yellow ring-4 ring-brand-navy/10'
+                          : 'bg-slate-200 text-slate-500'
+                      }`}
+                    >
+                      {isCompleted ? <Check className="w-3 h-3" aria-hidden="true" /> : idx + 1}
+                    </span>
+                    <span
+                      className={`text-[11px] font-bold ${
+                        isActive ? 'text-slate-900' : isCompleted ? 'text-emerald-700' : 'text-slate-400'
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </div>
+                  {idx < rankxStepsMeta.length - 1 && (
+                    <div className={`h-0.5 flex-1 mx-2 rounded-full ${isCompleted ? 'bg-emerald-500' : 'bg-slate-200'}`} />
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
         {/* Modal Body */}
-        <div className="p-5 sm:p-7 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain flex-1">
           
           {/* ======================================================== */}
           {/* STEP 1: AUTHENTICATION & CANDIDATE REGISTRATION          */}
@@ -795,224 +898,259 @@ export default function RankXModal({
           )}
 
           {/* ======================================================== */}
-          {/* STEP 2: PROFESSIONAL PAYMENT GATEWAY SCREEN              */}
+          {/* STEP 2: CLEAN FINTECH PAYMENT GATEWAY SCREEN             */}
           {/* ======================================================== */}
           {step === 'PAYMENT' && (
-            <div className="space-y-5 animate-in fade-in">
-              
-              {/* Order Summary Box */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-slate-50 to-amber-50/40 border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div>
-                  <span className="text-[10px] font-black uppercase text-slate-400 block tracking-wider">Exam Fee Summary</span>
-                  <h4 className="font-black text-base text-slate-900">
-                    RANKEX 2027 Scholarship Registration &amp; Admit Card
-                  </h4>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Candidate: <strong>{formData.studentName}</strong> (+91-{formData.mobile}) &bull; Stream: <strong>{formData.stream}</strong> &bull; Mode: <strong>{formData.examMode}</strong>
-                  </p>
-                </div>
+            <div className="space-y-4 animate-in fade-in">
 
-                <div className="sm:text-right">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold block">Total Amount</span>
-                  <span className="text-3xl font-black text-emerald-600">₹{rankxFeeAmount}</span>
-                </div>
-              </div>
-
-              {/* Exclusive Payment Gateway Partner: Cashfree Payments PG v3 */}
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border-2 border-emerald-500/40 flex items-center justify-between gap-4 shadow-xs">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
-                    <ShieldCheck className="w-5 h-5 text-brand-yellow" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-extrabold text-sm text-slate-900">Cashfree Payments PG v3</span>
-                      <span className="text-[9px] bg-emerald-600 text-white font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-                        Official PG Partner &bull; RBI Authorized
-                      </span>
+              {/* Order Summary Ticket */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+                <div className="px-4 py-3.5 bg-white flex items-center justify-between gap-3 border-b border-dashed border-slate-200">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-brand-navy text-brand-yellow font-black text-sm flex items-center justify-center flex-shrink-0">
+                      {(formData.studentName || 'R').trim().charAt(0).toUpperCase()}
                     </div>
-                    <p className="text-[11px] text-slate-600 mt-0.5">
-                      Instant Dynamic UPI QR, Google Pay, PhonePe, Cards &amp; NetBanking
-                    </p>
-                  </div>
-                </div>
-                <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-white px-2.5 py-1 rounded-lg border border-emerald-200">
-                  <Lock className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>256-Bit SSL</span>
-                </div>
-              </div>
-
-              {/* Payment Methods Selector */}
-              <div className="space-y-3">
-                <label className="block text-xs font-black uppercase text-slate-700 tracking-wider">
-                  Select Payment Method (Cards, UPI, Netbanking):
-                </label>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('UPI')}
-                    className={`p-3 rounded-2xl border-2 text-xs font-black transition flex flex-col items-center gap-1.5 ${
-                      paymentMethod === 'UPI'
-                        ? 'border-brand-navy bg-brand-yellow/15 text-brand-navy shadow-xs ring-2 ring-brand-navy/20'
-                        : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <Smartphone className="w-5 h-5 text-emerald-600" />
-                    <span>Instant UPI</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('CARD')}
-                    className={`p-3 rounded-2xl border-2 text-xs font-black transition flex flex-col items-center gap-1.5 ${
-                      paymentMethod === 'CARD'
-                        ? 'border-brand-navy bg-brand-yellow/15 text-brand-navy shadow-xs ring-2 ring-brand-navy/20'
-                        : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <CreditCard className="w-5 h-5 text-blue-600" />
-                    <span>Debit / Credit Card</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('NETBANKING')}
-                    className={`p-3 rounded-2xl border-2 text-xs font-black transition flex flex-col items-center gap-1.5 ${
-                      paymentMethod === 'NETBANKING'
-                        ? 'border-brand-navy bg-brand-yellow/15 text-brand-navy shadow-xs ring-2 ring-brand-navy/20'
-                        : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <Building className="w-5 h-5 text-purple-600" />
-                    <span>Net Banking</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Method Detail View: UPI */}
-              {paymentMethod === 'UPI' && (
-                <div className="p-4 sm:p-5 rounded-2xl border-2 border-slate-200 bg-white space-y-4">
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div className="text-center space-y-1">
-                      <div className="w-32 h-32 mx-auto p-2 bg-white rounded-xl border border-slate-300 shadow-sm flex items-center justify-center">
-                        <img
-                          src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=rankerspath@icici&pn=RankersPathIndore&am=${rankxFeeAmount}&cu=INR`}
-                          alt="UPI QR Code"
-                          className="w-full h-full object-contain"
-                          onError={(e) => {
-                            e.target.style.display = 'none';
-                          }}
-                        />
-                      </div>
-                      <span className="text-[10px] font-bold text-slate-500 block">
-                        Scan QR with GPay / PhonePe / Paytm to Pay ₹{rankxFeeAmount}
-                      </span>
-                    </div>
-
-                    <div className="flex-1 space-y-2 w-full text-xs">
-                      <span className="font-bold text-slate-700 block">Supported UPI Apps:</span>
-                      <div className="grid grid-cols-2 gap-2">
-                        {['Google Pay', 'PhonePe', 'Paytm', 'BHIM UPI'].map(app => (
-                          <div
-                            key={app}
-                            onClick={() => setSelectedUpiApp(app)}
-                            className={`p-2 rounded-xl border cursor-pointer font-bold flex items-center justify-between ${
-                              selectedUpiApp === app ? 'border-brand-navy bg-slate-50 text-brand-navy' : 'border-slate-200'
-                            }`}
-                          >
-                            <span>{app}</span>
-                            {selectedUpiApp === app && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
-                          </div>
-                        ))}
-                      </div>
-                      <p className="text-[11px] text-slate-500 pt-1">
-                        Clicking the button below opens the secure Cashfree Checkout with instant Dynamic UPI QR, Google Pay, PhonePe, Paytm, and BHIM.
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-slate-900 truncate">
+                        {formData.studentName || 'RANKEX Aspirant'}
+                      </p>
+                      <p className="text-[11px] text-slate-500 font-medium truncate">
+                        +91 {formData.mobile} &bull; {formData.stream.replace('_', '-')} &bull; Class {formData.targetClass}
                       </p>
                     </div>
                   </div>
-                </div>
-              )}
 
-              {/* Method Detail View: CARD */}
-              {paymentMethod === 'CARD' && (
-                <div className="p-4 sm:p-5 rounded-2xl border-2 border-slate-200 bg-white space-y-3 text-xs">
-                  <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                    <span className="font-bold text-slate-700">Supported Cards:</span>
-                    <span className="px-2 py-0.5 rounded bg-slate-100 font-mono text-[10px] font-bold text-slate-700">Visa</span>
-                    <span className="px-2 py-0.5 rounded bg-slate-100 font-mono text-[10px] font-bold text-slate-700">MasterCard</span>
-                    <span className="px-2 py-0.5 rounded bg-slate-100 font-mono text-[10px] font-bold text-slate-700">RuPay</span>
-                    <span className="px-2 py-0.5 rounded bg-slate-100 font-mono text-[10px] font-bold text-slate-700">Maestro</span>
-                  </div>
-                  <p className="text-slate-600 leading-relaxed">
-                    You can pay using any Indian or International Debit / Credit Card via 3D Secure OTP verification powered by Cashfree Payments.
-                  </p>
-                </div>
-              )}
-
-              {/* Method Detail View: NETBANKING */}
-              {paymentMethod === 'NETBANKING' && (
-                <div className="p-4 sm:p-5 rounded-2xl border-2 border-slate-200 bg-white space-y-3 text-xs">
-                  <span className="font-bold text-slate-700 block">Popular Banks Supported:</span>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {['HDFC Bank', 'State Bank of India', 'ICICI Bank', 'Axis Bank', 'Kotak Bank', 'Punjab National Bank'].map(bank => (
-                      <div
-                        key={bank}
-                        onClick={() => setSelectedBank(bank)}
-                        className={`p-2 rounded-xl border cursor-pointer font-bold text-center ${
-                          selectedBank === bank ? 'border-brand-navy bg-slate-50 text-brand-navy' : 'border-slate-200'
-                        }`}
-                      >
-                        {bank}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Action Buttons: Cashfree PG v3 Checkout + Demo Bypass */}
-              <div className="pt-2 space-y-3">
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setStep('FORM')}
-                    className="px-4 py-2 rounded-xl text-slate-600 hover:text-slate-900 text-xs font-bold"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:text-brand-navy hover:bg-slate-100 transition flex-shrink-0 cursor-pointer"
                   >
-                    &larr; Back to Form
+                    <Pencil className="w-3 h-3" aria-hidden="true" />
+                    <span>Edit</span>
                   </button>
+                </div>
+
+                <div className="px-4 py-3.5 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">
+                      RANKEX 2027 Registration &amp; CBT Exam Pass
+                    </p>
+                    <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                      100% adjustable against classroom course admission fee
+                    </p>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Payable Now
+                    </span>
+                    <span className="text-2xl font-black text-slate-900 tabular-nums">
+                      ₹{rankxFeeAmount}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Inline Error Banner */}
+              {paymentError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{paymentError}</span>
+                </div>
+              )}
+
+              {/* Explore Portal Before Paying */}
+              {onOpenRankXDashboard && (
+                <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold text-indigo-950">
+                      Payment baad me dena hai? Portal pehle explore karein
+                    </p>
+                    <p className="text-[11px] text-indigo-700 mt-0.5">
+                      Syllabus, exam pattern &amp; prep free dekhein. CBT exam aur Admit Card fee ke baad unlock honge.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenRankXDashboard()}
+                    className="px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-600 text-indigo-900 hover:text-white border border-indigo-300 text-xs font-bold transition whitespace-nowrap self-end sm:self-center cursor-pointer"
+                  >
+                    Open RANKEX Portal &rarr;
+                  </button>
+                </div>
+              )}
+
+              {/* Payment Method Segmented Switcher */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700">Payment Method</span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Zero Convenience Fee</span>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
+                  {[
+                    { id: 'UPI', label: 'UPI & QR', icon: Smartphone },
+                    { id: 'CARD', label: 'Cards', icon: CreditCard },
+                    { id: 'NETBANKING', label: 'NetBanking', icon: Building }
+                  ].map((tab) => {
+                    const Icon = tab.icon;
+                    const active = paymentMethod === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setPaymentMethod(tab.id)}
+                        className={`py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                          active
+                            ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <Icon className={`w-4 h-4 ${active ? 'text-brand-navy' : 'text-slate-400'}`} aria-hidden="true" />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Method Details Panel */}
+                <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+                  {paymentMethod === 'UPI' && (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-800">Choose Preferred UPI App</span>
+                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                          Instant Verification
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        {['Google Pay', 'PhonePe', 'Paytm', 'BHIM / Any UPI'].map((app) => {
+                          const selected = selectedUpiApp === app;
+                          return (
+                            <button
+                              key={app}
+                              type="button"
+                              onClick={() => setSelectedUpiApp(app)}
+                              className={`px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                                selected
+                                  ? 'border-brand-navy bg-slate-50 text-brand-navy ring-1 ring-brand-navy/20'
+                                  : 'border-slate-200 text-slate-700 hover:border-slate-300'
+                              }`}
+                            >
+                              <span>{app}</span>
+                              {selected && <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                        A verified live Dynamic UPI QR &amp; instant app prompt open securely inside Cashfree Checkout.
+                      </p>
+                    </>
+                  )}
+
+                  {paymentMethod === 'CARD' && (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <span className="text-xs font-bold text-slate-800">Credit &amp; Debit Cards</span>
+                        <div className="flex items-center gap-1.5">
+                          {['Visa', 'MasterCard', 'RuPay', 'Maestro'].map((net) => (
+                            <span
+                              key={net}
+                              className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700"
+                            >
+                              {net}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                        Supports domestic &amp; international Debit/Credit Cards with 3D Secure OTP via Cashfree Payments PG v3.
+                      </p>
+                    </div>
+                  )}
+
+                  {paymentMethod === 'NETBANKING' && (
+                    <div className="space-y-2.5">
+                      <span className="text-xs font-bold text-slate-800 block">Select Popular Bank</span>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {['HDFC Bank', 'State Bank of India', 'ICICI Bank', 'Axis Bank', 'Kotak Bank', 'Punjab National Bank'].map((bank) => {
+                          const selected = selectedBank === bank;
+                          return (
+                            <button
+                              key={bank}
+                              type="button"
+                              onClick={() => setSelectedBank(bank)}
+                              className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold text-center transition cursor-pointer ${
+                                selected
+                                  ? 'border-brand-navy bg-slate-50 text-brand-navy ring-1 ring-brand-navy/20'
+                                  : 'border-slate-200 text-slate-700 hover:border-slate-300'
+                              }`}
+                            >
+                              {bank}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Primary Pay CTA + Trust Strip */}
+              <div className="pt-1 space-y-3">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleProcessCashfreePayment}
+                  className="w-full py-3.5 px-6 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-2xl font-bold text-sm shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                >
+                  {loading ? (
+                    <>
+                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>Opening Cashfree Checkout...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-4 h-4 text-emerald-100" aria-hidden="true" />
+                      <span>Pay ₹{rankxFeeAmount} &amp; Unlock CBT Exam</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+
+                <p className="text-[11px] text-slate-500 flex items-center justify-center gap-1.5 text-center">
+                  <Lock className="w-3 h-3 text-slate-400" aria-hidden="true" />
+                  <span>Powered by <strong>Cashfree Payments PG v3</strong> &bull; RBI Authorized &bull; 256-Bit SSL</span>
+                </p>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap text-[11px]">
+                  {onOpenRankXDashboard ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenRankXDashboard()}
+                      className="font-bold text-slate-600 hover:text-brand-navy transition cursor-pointer"
+                    >
+                      Pay Later &amp; Open Portal &rarr;
+                    </button>
+                  ) : (
+                    <span />
+                  )}
 
                   <button
                     type="button"
                     disabled={loading}
-                    onClick={handleProcessCashfreePayment}
-                    className="w-full sm:w-auto px-8 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-sm uppercase tracking-wider shadow-xl transition flex items-center justify-center gap-2 transform hover:scale-105 active:scale-95 disabled:opacity-50"
-                  >
-                    {loading ? (
-                      <>
-                        <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                        <span>Connecting Cashfree PG v3...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="w-4 h-4" />
-                        <span>Pay ₹{rankxFeeAmount} via Cashfree PG v3 (UPI / Cards)</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {/* Instant Evaluation / Test Payment Button */}
-                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 text-slate-600 font-medium">
-                    <Zap className="w-4 h-4 text-amber-500 fill-amber-500" />
-                    <span>Testing or Reviewing? Skip payment simulation:</span>
-                  </div>
-                  <button
-                    type="button"
                     onClick={() => handleInstantTestPayment('DEMO_TEST_BYPASS')}
-                    className="px-3.5 py-1.5 bg-brand-yellow hover:bg-[#e6a500] text-brand-navy font-black text-xs rounded-xl shadow-xs transition"
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-900 font-semibold transition cursor-pointer disabled:opacity-50"
                   >
-                    ⚡ Test Pay (1-Click Approve)
+                    Demo Quick Verify (Test)
                   </button>
                 </div>
               </div>
@@ -1133,7 +1271,7 @@ export default function RankXModal({
                   <span>Print / Save Admit Card PDF</span>
                 </button>
 
-                {onLaunchOnlineExam && (
+                {onLaunchOnlineExam && hasPaidRegistration(admitCard) && (
                   <button
                     type="button"
                     onClick={() => onLaunchOnlineExam('test-rankex-2027-class11')}

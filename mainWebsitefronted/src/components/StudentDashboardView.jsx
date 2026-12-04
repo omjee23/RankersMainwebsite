@@ -7,6 +7,7 @@ import {
   FileText,
   Download,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   Zap,
   Target,
@@ -31,10 +32,15 @@ import {
   Fingerprint,
   Building,
   XCircle,
-  LogOut
+  LogOut,
+  Key,
+  Eye,
+  EyeOff,
+  X
 } from 'lucide-react';
 import { api } from '../services/api';
 import JitsiLiveModal from './JitsiLiveModal';
+import OpenLiveSessionsSection from './OpenLiveSessionsSection';
 
 const MATERIAL_CATEGORIES = [
   { key: 'ALL', label: 'All Documents' },
@@ -49,7 +55,7 @@ const MATERIAL_CATEGORIES = [
 const SUBJECTS_LIST = ['ALL', 'Physics', 'Chemistry', 'Mathematics', 'Biology'];
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, onOpenRsatPortal, onBackToHome, onLogout }) {
+export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, onOpenAdmission, onOpenRsatPortal, onBackToHome, onLogout }) {
   const [activeTab, setActiveTab] = useState('overview'); // 'overview', 'materials', 'live', 'recorded'
   const [rankXData, setRankXData] = useState(null);
 
@@ -68,8 +74,11 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
 
   // 3. Live Classes State
   const [liveClasses, setLiveClasses] = useState([]);
+  const [liveNowClasses, setLiveNowClasses] = useState([]);
   const [timetable, setTimetable] = useState({});
   const [loadingLive, setLoadingLive] = useState(false);
+  const [selectedLiveMonth, setSelectedLiveMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [showAllLiveMonths, setShowAllLiveMonths] = useState(false);
   const [activeJitsiClass, setActiveJitsiClass] = useState(null);
   const [isJitsiOpen, setIsJitsiOpen] = useState(false);
 
@@ -79,7 +88,11 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
   const isJee = !isFoundation && (userStreamRaw.includes('JEE') || userStreamRaw.includes('IIT'));
   const studentStream = isFoundation ? 'FOUNDATION' : (isJee ? 'JEE' : 'NEET');
   const studentBatchTier = user?.batchTier || (isFoundation ? 'SUPER_30' : (isJee ? 'DIAMOND' : 'PLATINUM'));
-  const isEnrolled = Boolean(user?.isEnrolled || user?.studentId);
+  const isEnrolled = Boolean(
+    user &&
+    (user.isEnrolled === true ||
+      (user.studentId && String(user.studentId).toUpperCase().startsWith('RANKERS@')))
+  );
   const streamSubjects = isFoundation
     ? ['ALL', 'Physics', 'Chemistry', 'Mathematics', 'Biology', 'Mental Ability (MAT)']
     : (isJee ? ['ALL', 'Mathematics', 'Physics', 'Chemistry'] : ['ALL', 'Biology', 'Physics', 'Chemistry']);
@@ -93,6 +106,75 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
   // 5. Biometric Attendance State
   const [attendanceStats, setAttendanceStats] = useState(null);
 
+  // 6. Change Password & Email Modal State
+  const [pwdModalOpen, setPwdModalOpen] = useState(false);
+  const [pwdForm, setPwdForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [showPwdFields, setShowPwdFields] = useState(false);
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdFeedback, setPwdFeedback] = useState(null);
+  const [studentEmailInput, setStudentEmailInput] = useState(user?.email || '');
+  const [currentEmailDisplay, setCurrentEmailDisplay] = useState(user?.email || '');
+  const [emailSaving, setEmailSaving] = useState(false);
+
+  const handleOpenPwdModal = () => {
+    setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    setStudentEmailInput(currentEmailDisplay || user?.email || '');
+    setPwdFeedback(null);
+    setPwdModalOpen(true);
+  };
+
+  const handleUpdateEmailSubmit = async (e) => {
+    e.preventDefault();
+    setPwdFeedback(null);
+    const cleanEmail = (studentEmailInput || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setPwdFeedback({ ok: false, message: 'Please enter a valid Email ID.' });
+      return;
+    }
+    setEmailSaving(true);
+    try {
+      const res = await api.updateStudentEmail(cleanEmail);
+      if (res?.success) {
+        setCurrentEmailDisplay(cleanEmail);
+        setPwdFeedback({ ok: true, message: res.message || `Email updated to ${cleanEmail}!` });
+      } else {
+        setPwdFeedback({ ok: false, message: res?.message || 'Failed to update email.' });
+      }
+    } catch (err) {
+      setPwdFeedback({ ok: false, message: err?.message || 'Network error updating email.' });
+    } finally {
+      setEmailSaving(false);
+    }
+  };
+
+  const handleChangePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPwdFeedback(null);
+    if (pwdForm.newPassword.length < 6) {
+      setPwdFeedback({ ok: false, message: 'New password must be at least 6 characters long.' });
+      return;
+    }
+    if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+      setPwdFeedback({ ok: false, message: 'New password and confirm password do not match.' });
+      return;
+    }
+
+    setPwdSaving(true);
+    try {
+      const res = await api.changeStudentPassword(pwdForm);
+      if (res?.success) {
+        setPwdFeedback({ ok: true, message: res.message || 'Password updated successfully!' });
+        setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      } else {
+        setPwdFeedback({ ok: false, message: res?.message || 'Failed to update password.' });
+      }
+    } catch (err) {
+      setPwdFeedback({ ok: false, message: err?.message || 'Network error updating password.' });
+    } finally {
+      setPwdSaving(false);
+    }
+  };
+
   useEffect(() => {
     // Fetch RankX admit data
     api.getMyRankX().then(res => {
@@ -104,9 +186,6 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
 
     // Fetch Study Materials
     fetchStudyMaterials();
-
-    // Fetch Live Classes & Timetable
-    fetchLiveAndTimetable();
 
     // Fetch Recorded Lectures
     fetchRecordedLectures();
@@ -145,16 +224,42 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
     fetchStudyMaterials();
   }, [materialCategory, materialSubject]);
 
-  const fetchLiveAndTimetable = async () => {
+  const fetchLiveAndTimetable = async (monthOverride = selectedLiveMonth, allMonths = showAllLiveMonths) => {
     setLoadingLive(true);
-    const [lRes, tRes] = await Promise.all([
-      api.getLiveClasses({ stream: studentStream, month: '2026-10' }),
-      api.getTimetable({ stream: studentStream })
+    const liveQuery = { stream: studentStream };
+    if (!allMonths && monthOverride) {
+      liveQuery.month = monthOverride;
+    }
+    const [lRes, tRes, liveActiveRes] = await Promise.all([
+      api.getLiveClasses(liveQuery),
+      api.getTimetable({ stream: studentStream }),
+      api.getLiveClasses({ stream: studentStream, status: 'LIVE' })
     ]);
     setLoadingLive(false);
     if (lRes.data) setLiveClasses(lRes.data);
     if (tRes.data) setTimetable(tRes.data);
+    if (liveActiveRes.data) setLiveNowClasses(liveActiveRes.data);
   };
+
+  useEffect(() => {
+    fetchLiveAndTimetable(selectedLiveMonth, showAllLiveMonths);
+  }, [selectedLiveMonth, showAllLiveMonths, studentStream]);
+
+  const shiftLiveMonth = (delta) => {
+    const [yrStr, moStr] = (selectedLiveMonth || new Date().toISOString().slice(0, 7)).split('-');
+    const d = new Date(Number(yrStr), Number(moStr) - 1 + delta, 1);
+    const nextYm = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    setShowAllLiveMonths(false);
+    setSelectedLiveMonth(nextYm);
+  };
+
+  const [calYear, calMonth] = (selectedLiveMonth || new Date().toISOString().slice(0, 7)).split('-').map(Number);
+  const calDaysInMonth = new Date(calYear, calMonth, 0).getDate();
+  const calFirstDayOffset = new Date(calYear, calMonth - 1, 1).getDay();
+  const calMonthLabel = new Date(calYear, calMonth - 1, 1).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric'
+  });
 
   const fetchRecordedLectures = async () => {
     setLoadingLectures(true);
@@ -185,7 +290,12 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
     l => l.subject.toLowerCase() === selectedSubject.toLowerCase()
   );
 
-  const activeLiveClassNow = liveClasses.find(c => c.status === 'LIVE');
+  const visibleLivePool = isEnrolled
+    ? liveNowClasses
+    : liveNowClasses.filter(c => c.isOpenToAll);
+  const activeLiveClassNow =
+    visibleLivePool.find(c => c.status === 'LIVE') ||
+    (isEnrolled ? liveClasses.find(c => c.status === 'LIVE') : null);
 
   return (
     <div className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6 animate-in fade-in">
@@ -201,16 +311,30 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
             <span>&larr; Back to Home Page</span>
           </button>
         )}
-        {onLogout && (
-          <button
-            onClick={onLogout}
-            className="inline-flex items-center gap-2 text-xs font-black text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 px-4 py-2.5 rounded-xl border border-rose-200 hover:border-rose-600 shadow-xs transition"
-            title="Logout from Account"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Logout Account</span>
-          </button>
-        )}
+        <div className="flex items-center gap-2 ml-auto">
+          {isEnrolled && (
+            <button
+              type="button"
+              onClick={handleOpenPwdModal}
+              className="inline-flex items-center gap-2 text-xs font-black text-brand-navy hover:bg-brand-navy hover:text-brand-yellow bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-xs transition cursor-pointer"
+              title="Update your Registered Email or Portal Password"
+            >
+              <Key className="w-4 h-4" />
+              <span>Email &amp; Password</span>
+            </button>
+          )}
+
+          {onLogout && (
+            <button
+              onClick={onLogout}
+              className="inline-flex items-center gap-2 text-xs font-black text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 px-4 py-2.5 rounded-xl border border-rose-200 hover:border-rose-600 shadow-xs transition cursor-pointer"
+              title="Logout from Account"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Logout Account</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Student Profile Hero Card */}
@@ -227,7 +351,7 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
                 </span>
               )}
               <span className="px-2.5 py-0.5 rounded-full bg-brand-yellow text-brand-navy font-black text-[10px] uppercase tracking-wider">
-                {user?.isEnrolled || user?.studentId ? 'Enrolled Student' : 'Applicant Portal'}
+                {isEnrolled ? 'Enrolled Student' : 'Admission Required'}
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-white font-black text-[10px] uppercase tracking-wider border border-white/20 flex items-center gap-1">
                 {studentBatchTier === 'DIAMOND' ? '💎 Diamond Batch (Super 30)' :
@@ -271,35 +395,46 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
             </button>
           )}
 
-          <button
-            onClick={() => onOpenRSAT(batchTests[0]?.id || null)}
-            className="px-5 py-3 bg-brand-yellow hover:bg-[#e6a500] text-brand-navy rounded-xl font-extrabold text-sm shadow transition flex items-center gap-2 transform hover:scale-105 active:scale-95"
-          >
-            <Zap className="w-4 h-4 text-brand-navy" />
-            <span>Launch Batch CBT</span>
-          </button>
+          {isEnrolled && (
+            <button
+              onClick={() => onOpenRSAT(batchTests[0]?.id || null)}
+              className="px-5 py-3 bg-brand-yellow hover:bg-[#e6a500] text-brand-navy rounded-xl font-extrabold text-sm shadow transition flex items-center gap-2 transform hover:scale-105 active:scale-95"
+            >
+              <Zap className="w-4 h-4 text-brand-navy" />
+              <span>Launch Batch CBT</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Non-Enrolled Notice Banner */}
-      {!isEnrolled && (
-        <div className="bg-gradient-to-r from-amber-500/15 via-brand-yellow/20 to-amber-500/15 border-2 border-brand-yellow/50 rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-sm animate-in fade-in">
-          <div className="w-12 h-12 rounded-2xl bg-brand-yellow text-brand-navy flex items-center justify-center mx-auto shadow">
-            <Lock className="w-6 h-6" />
+      {/* Strict Gate for Non-Enrolled Users: Block All Enrolled Portal Content */}
+      {!isEnrolled ? (
+        <div className="bg-gradient-to-r from-amber-500/15 via-brand-yellow/20 to-amber-500/15 border-2 border-brand-yellow/50 rounded-3xl p-6 sm:p-10 text-center space-y-5 shadow-sm animate-in fade-in">
+          <div className="w-14 h-14 rounded-2xl bg-brand-yellow text-brand-navy flex items-center justify-center mx-auto shadow">
+            <Lock className="w-7 h-7" />
           </div>
-          <div className="max-w-xl mx-auto space-y-1.5">
-            <h3 className="text-xl font-black text-brand-navy">
-              Classroom Academic Calendar &amp; Live Portal (Enrolled Students Only)
+          <div className="max-w-xl mx-auto space-y-2">
+            <h3 className="text-xl sm:text-2xl font-black text-brand-navy">
+              Enrolled Student Portal Locked (Admission Required)
             </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Full classroom calendars, Google Classroom live lecture links, daily chapter tracking, and study materials are exclusively available to confirmed enrolled students of RankersPath Indore.
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Classroom Batches, Live Jitsi Classes, Study Materials, Recorded Lectures, and Biometric Attendance are exclusively available to students whose classroom admission has been approved by Admin.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {onOpenAdmission && (
+              <button
+                onClick={onOpenAdmission}
+                className="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-xs uppercase tracking-wider shadow transition flex items-center gap-2 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Apply for Classroom Admission</span>
+              </button>
+            )}
             {onOpenRsatPortal && (
               <button
                 onClick={onOpenRsatPortal}
-                className="px-5 py-2.5 bg-brand-navy hover:bg-brand-navyLight text-brand-yellow rounded-xl font-black text-xs uppercase tracking-wider shadow transition flex items-center gap-2"
+                className="px-5 py-3 bg-brand-navy hover:bg-brand-navyLight text-brand-yellow rounded-xl font-black text-xs uppercase tracking-wider shadow transition flex items-center gap-2 cursor-pointer"
               >
                 <Award className="w-4 h-4 text-brand-yellow" />
                 <span>Go to RSAT / RANKEX Exam Portal</span>
@@ -309,15 +444,17 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
               onClick={() => {
                 localStorage.removeItem('rp_student_token');
                 localStorage.removeItem('rp_student_user');
-                window.location.reload();
+                if (onBackToHome) onBackToHome();
+                else window.location.reload();
               }}
-              className="px-5 py-2.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 rounded-xl font-bold text-xs uppercase tracking-wider transition"
+              className="px-5 py-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 rounded-xl font-bold text-xs uppercase tracking-wider transition cursor-pointer"
             >
-              Sign in with Student ID (Rankers@XXXX)
+              Back to Home / Sign In as Enrolled Student
             </button>
           </div>
         </div>
-      )}
+      ) : (
+        <>
 
       {/* 4 Interactive Dashboard Navigation Tabs */}
       <div className="bg-white rounded-2xl p-1.5 border border-slate-200 shadow-sm flex items-center justify-start overflow-x-auto gap-2">
@@ -964,8 +1101,31 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
             </div>
           )}
 
-          {/* Scheduled Assessment Tests Section */}
-          {liveClasses.some(c => c.hasTest) && (
+          {/* ============================================================ */}
+          {/* NON-ENROLLED APPLICANT GATE: OPEN MASTERCLASSES + LOCK CARD */}
+          {/* ============================================================ */}
+          {!isEnrolled ? (
+            <div className="space-y-6">
+              <OpenLiveSessionsSection user={user} portalLabel="Applicant Portal" />
+
+              <div className="bg-white rounded-3xl p-8 border-2 border-slate-200 text-center space-y-4 shadow-sm">
+                <div className="w-12 h-12 rounded-2xl bg-brand-navy text-brand-yellow flex items-center justify-center mx-auto">
+                  <Lock className="w-6 h-6" />
+                </div>
+                <div className="max-w-lg mx-auto space-y-1.5">
+                  <h3 className="text-lg font-black text-brand-navy">
+                    Batch Academic Calendar &amp; Private Classroom Locked
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Daily batch Jitsi classrooms, Google Classroom links, and full monthly timetables are available exclusively after admission approval and enrolment (using your <strong>Rankers@XXXX</strong> Student ID). Above Open-to-All demo sessions remain unlocked for you!
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Scheduled Assessment Tests Section */}
+              {liveClasses.some(c => c.hasTest) && (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
                 <span className="p-2 rounded-xl bg-rose-100 text-rose-700">
@@ -1046,11 +1206,71 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
 
           {/* Upcoming Sessions & Open to All Cards */}
           <div className="space-y-4">
-            <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-brand-navy" />
-              <span>Upcoming Live Batches &amp; Classroom Lectures</span>
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-brand-navy" />
+                <span>
+                  {showAllLiveMonths
+                    ? `All Scheduled Batches & Classroom Lectures (${liveClasses.length})`
+                    : `${calMonthLabel} Batches & Classroom Lectures (${liveClasses.length})`}
+                </span>
+              </h3>
 
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => shiftLiveMonth(-1)}
+                  className="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700"
+                  title="Previous Month"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-black text-brand-navy min-w-[130px] text-center">
+                  {calMonthLabel}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => shiftLiveMonth(1)}
+                  className="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700"
+                  title="Next Month"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAllLiveMonths((v) => !v)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                    showAllLiveMonths
+                      ? 'bg-brand-navy text-brand-yellow'
+                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {showAllLiveMonths ? 'Filter By Month' : 'Show All Months'}
+                </button>
+              </div>
+            </div>
+
+            {loadingLive ? (
+              <div className="bg-white rounded-2xl p-8 border border-slate-200 text-center text-xs font-bold text-slate-400">
+                Loading classroom schedule...
+              </div>
+            ) : liveClasses.length === 0 ? (
+              <div className="bg-white rounded-2xl p-8 border border-slate-200 text-center space-y-3">
+                <p className="text-sm font-black text-slate-800">
+                  No classes scheduled in {calMonthLabel} for {studentStream}
+                </p>
+                <p className="text-xs text-slate-500">
+                  Use the month arrows above or click below to view all scheduled sessions across months.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowAllLiveMonths(true)}
+                  className="px-4 py-2 rounded-xl bg-brand-navy text-brand-yellow text-xs font-black"
+                >
+                  View All Scheduled Months
+                </button>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {liveClasses.slice(0, 9).map((cls) => {
                 const isLive = cls.status === 'LIVE';
@@ -1144,6 +1364,7 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
                 );
               })}
             </div>
+            )}
           </div>
 
           {/* Monthly Academic Calendar Grid */}
@@ -1152,10 +1373,10 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-xl font-black text-slate-900">
-                    October 2026 Full Academic Calendar ({studentStream} Stream)
+                    {calMonthLabel} Full Academic Calendar ({studentStream} Stream)
                   </h3>
                   <span className="px-2 py-0.5 rounded-full bg-brand-yellow text-brand-navy text-[10px] font-black uppercase">
-                    31 DAYS SCHEDULE
+                    {calDaysInMonth} DAYS SCHEDULE
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -1164,7 +1385,7 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
               </div>
 
               <span className="text-xs font-bold text-slate-400">
-                {liveClasses.length} Scheduled Sessions This Month
+                {liveClasses.length} Scheduled Sessions {showAllLiveMonths ? 'Across Months' : `in ${calMonthLabel}`}
               </span>
             </div>
 
@@ -1181,15 +1402,13 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
               </div>
 
               <div className="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-slate-100 bg-white">
-                {/* 4 empty cells for October 2026 (Oct 1 is Thursday, idx 4) */}
-                <div className="bg-slate-50/40 min-h-[90px]" />
-                <div className="bg-slate-50/40 min-h-[90px]" />
-                <div className="bg-slate-50/40 min-h-[90px]" />
-                <div className="bg-slate-50/40 min-h-[90px]" />
+                {Array.from({ length: calFirstDayOffset }).map((_, emptyIdx) => (
+                  <div key={`cal-empty-${emptyIdx}`} className="bg-slate-50/40 min-h-[90px]" />
+                ))}
 
-                {Array.from({ length: 31 }).map((_, i) => {
+                {Array.from({ length: calDaysInMonth }).map((_, i) => {
                   const dayNum = i + 1;
-                  const dStr = `2026-10-${String(dayNum).padStart(2, '0')}`;
+                  const dStr = `${selectedLiveMonth}-${String(dayNum).padStart(2, '0')}`;
                   const dayMatches = liveClasses.filter(c => c.date === dStr);
                   const isToday = new Date().toISOString().split('T')[0] === dStr;
                   const hasTest = dayMatches.some(c => c.hasTest);
@@ -1315,6 +1534,8 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
               })}
             </div>
           </div>
+            </>
+          )}
 
         </div>
       )}
@@ -1641,6 +1862,9 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
         </div>
       )}
 
+        </>
+      )}
+
       {/* Jitsi Live Modal Launcher */}
       <JitsiLiveModal
         isOpen={isJitsiOpen}
@@ -1648,6 +1872,142 @@ export default function StudentDashboardView({ user, onOpenRankX, onOpenRSAT, on
         liveClass={activeJitsiClass}
         user={user}
       />
+
+      {/* Change Password Modal */}
+      {pwdModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 relative space-y-4">
+            <button
+              type="button"
+              onClick={() => setPwdModalOpen(false)}
+              className="absolute top-4 right-4 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-brand-navy text-brand-yellow flex items-center justify-center shrink-0">
+                <Key className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-brand-navy">Email &amp; Password Settings</h3>
+                <p className="text-xs text-slate-500">
+                  {currentEmailDisplay || user?.studentId || 'Student Account'}
+                </p>
+              </div>
+            </div>
+
+            {pwdFeedback && (
+              <div
+                className={`p-3 rounded-xl border text-xs font-bold flex items-start gap-2 ${
+                  pwdFeedback.ok
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-rose-50 border-rose-200 text-rose-700'
+                }`}
+              >
+                {pwdFeedback.ok ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                )}
+                <span>{pwdFeedback.message}</span>
+              </div>
+            )}
+
+            {/* Self-Service Email Update */}
+            <form onSubmit={handleUpdateEmailSubmit} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+              <label className="block font-black text-slate-700 uppercase text-[10px] tracking-wider">
+                Update Registered Login Email ID
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="email"
+                  required
+                  value={studentEmailInput}
+                  onChange={(e) => setStudentEmailInput(e.target.value)}
+                  placeholder="student@example.com"
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-yellow"
+                />
+                <button
+                  type="submit"
+                  disabled={emailSaving}
+                  className="px-3.5 py-2 rounded-xl bg-brand-navy hover:bg-[#081533] text-brand-yellow font-black text-xs shrink-0 disabled:opacity-60"
+                >
+                  {emailSaving ? 'Saving...' : 'Save Email'}
+                </button>
+              </div>
+            </form>
+
+            <form onSubmit={handleChangePasswordSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Current Password *</label>
+                <div className="relative">
+                  <input
+                    type={showPwdFields ? 'text' : 'password'}
+                    required
+                    value={pwdForm.currentPassword}
+                    onChange={(e) => setPwdForm((p) => ({ ...p, currentPassword: e.target.value }))}
+                    placeholder="Enter current password"
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPwdFields((s) => !s)}
+                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700"
+                  >
+                    {showPwdFields ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">New Password (min 6 chars) *</label>
+                <input
+                  type={showPwdFields ? 'text' : 'password'}
+                  required
+                  value={pwdForm.newPassword}
+                  onChange={(e) => setPwdForm((p) => ({ ...p, newPassword: e.target.value }))}
+                  placeholder="Enter new password"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Confirm New Password *</label>
+                <input
+                  type={showPwdFields ? 'text' : 'password'}
+                  required
+                  value={pwdForm.confirmPassword}
+                  onChange={(e) => setPwdForm((p) => ({ ...p, confirmPassword: e.target.value }))}
+                  placeholder="Re-enter new password"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+                Forgot your current password? Log out and click <strong>Forgot Password?</strong> on the Login screen to reset it using an Email OTP.
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPwdModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={pwdSaving}
+                  className="px-5 py-2 rounded-xl bg-brand-navy hover:bg-[#081533] text-brand-yellow font-black shadow-sm disabled:opacity-60"
+                >
+                  {pwdSaving ? 'Updating...' : 'Save New Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
     </div>
   );

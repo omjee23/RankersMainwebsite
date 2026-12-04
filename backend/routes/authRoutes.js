@@ -11,7 +11,9 @@ const {
   requestAdminPasswordResetOtp,
   resetAdminPassword,
   requestStudentPasswordResetOtp,
-  resetStudentPassword
+  resetStudentPassword,
+  changeStudentPassword,
+  updateStudentEmail
 } = require('../controllers/authController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
 
@@ -25,6 +27,8 @@ router.post('/admin-forgot-password/request-otp', requestAdminPasswordResetOtp);
 router.post('/admin-forgot-password/reset-password', resetAdminPassword);
 router.post('/student-forgot-password/request-otp', requestStudentPasswordResetOtp);
 router.post('/student-forgot-password/reset-password', resetStudentPassword);
+router.post('/student-change-password', authMiddleware, changeStudentPassword);
+router.put('/student-update-email', authMiddleware, updateStudentEmail);
 router.get('/me', authMiddleware, getCurrentUser);
 
 module.exports = router;

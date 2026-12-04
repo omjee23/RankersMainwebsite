@@ -396,9 +396,23 @@ const COURSE_CARDS_DEFAULT = [
   }
 ];
 
-export default function CoursesSection({ onOpenEnquiry, onOpenRSAT, onOpenRankX, onOpenCoursePage }) {
+export default function CoursesSection({ cmsContent, onOpenEnquiry, onOpenRSAT, onOpenRankX, onOpenCoursePage, onOpenAdmission }) {
   const [courses, setCourses] = useState(COURSE_CARDS_DEFAULT);
   const [selectedCourse, setSelectedCourse] = useState(null);
+
+  const getDisplayTuitionFee = (course) => {
+    if (!course) return '';
+    if (course.domainKey === 'jee-adv' || course.domainKey === 'jee-main') {
+      return cmsContent?.jeeFee || course.tuitionFee || 'Contact for Fee';
+    }
+    if (course.domainKey === 'neet-ug') {
+      return cmsContent?.neetFee || course.tuitionFee || 'Contact for Fee';
+    }
+    if (course.domainKey === 'pncf') {
+      return cmsContent?.foundationFee || course.tuitionFee || 'Contact for Fee';
+    }
+    return course.tuitionFee || 'Contact for Fee';
+  };
 
   // Dynamically fetch active courses from the backend CMS
   useEffect(() => {
@@ -461,9 +475,15 @@ export default function CoursesSection({ onOpenEnquiry, onOpenRSAT, onOpenRankX,
                   </h3>
 
                   {/* Description matching screenshot */}
-                  <p className="text-xs text-slate-600 leading-relaxed font-normal mb-5 line-clamp-4">
+                  <p className="text-xs text-slate-600 leading-relaxed font-normal mb-3 line-clamp-4">
                     {course.desc}
                   </p>
+
+                  {getDisplayTuitionFee(course) && (
+                    <div className="mb-4 inline-flex items-center px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-extrabold text-brand-navy">
+                      Fee: {getDisplayTuitionFee(course)}
+                    </div>
+                  )}
                 </div>
 
                 {/* Left-Aligned Yellow "Click Here" Button matching screenshot */}
@@ -552,7 +572,7 @@ export default function CoursesSection({ onOpenEnquiry, onOpenRSAT, onOpenRankX,
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-white/10 pt-4">
                 <div>
                   <span className="text-[11px] text-slate-300 font-medium">Standard Tuition Fee</span>
-                  <p className="text-xl font-black text-white mt-0.5">{selectedCourse.tuitionFee || 'Contact for Fee'}</p>
+                  <p className="text-xl font-black text-white mt-0.5">{getDisplayTuitionFee(selectedCourse)}</p>
                 </div>
                 <div>
                   <span className="text-[11px] text-amber-300 font-semibold">Scholarship Waiver</span>
@@ -605,6 +625,19 @@ export default function CoursesSection({ onOpenEnquiry, onOpenRSAT, onOpenRankX,
               ) : <div />}
 
               <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
+                {onOpenAdmission && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCourse(null);
+                      onOpenAdmission();
+                    }}
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition text-center shadow cursor-pointer"
+                  >
+                    Apply for Admission
+                  </button>
+                )}
+
                 <a
                   href={`https://wa.me/919131435511?text=Hi%2C%20I%20want%20to%20know%20more%20about%20${encodeURIComponent(selectedCourse.title)}%20fees%20and%20admission.`}
                   target="_blank"

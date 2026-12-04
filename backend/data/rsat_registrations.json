@@ -1,1 +1,19 @@
-[]
+[
+  {
+    "id": "3d685f5b-bc00-436b-8c0b-6f0746630017",
+    "createdAt": "2026-12-03T17:55:28.772Z",
+    "updatedAt": "2026-12-03T17:55:28.772Z",
+    "studentId": "8d769e86-8d12-43d7-b48a-b8449df67a2e",
+    "rollNumber": "RSAT-2026-0001",
+    "studentName": "ram",
+    "mobile": "8319153345",
+    "email": "ramji@gmail.com",
+    "targetClass": "11th",
+    "stream": "NEET",
+    "funnelStatus": "1_SIGNED_UP_ONLY",
+    "status": "REGISTERED_PENDING_PAYMENT",
+    "feePaid": 0,
+    "paymentStatus": "PENDING",
+    "registeredAt": "2026-12-03T17:55:28.772Z"
+  }
+]

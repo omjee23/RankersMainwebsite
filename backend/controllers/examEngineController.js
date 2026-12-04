@@ -111,6 +111,52 @@ async function startExam(req, res, next) {
       };
     }
 
+    // 1b. Strictly gate RANKEX CBT tests on verified fee payment (non-staff students only)
+    const isRankXExam =
+      String(testDef.category || '').toUpperCase() === 'RANKEX' ||
+      String(testDef.examType || '').toUpperCase() === 'RANKEX' ||
+      String(testDef.id || '').toLowerCase().includes('rankex');
+
+    if (isRankXExam) {
+      const roleLower = String(req.user?.role || '').trim().toLowerCase();
+      const isStaff = ['admin', 'superadmin', 'faculty', 'teacher', 'staff'].includes(roleLower);
+      if (!isStaff) {
+        const cms = collections.cmsContent.findOne({ id: 'site-cms-content' });
+        const configuredFee = cms?.feeConfig?.rankxFee;
+        const requiredFee =
+          configuredFee !== undefined && configuredFee !== null && !Number.isNaN(Number(configuredFee))
+            ? Number(configuredFee)
+            : 100;
+
+        const cleanUserMobile = req.user?.mobile ? String(req.user.mobile).replace(/\D/g, '').slice(-10) : '';
+        const cleanUserEmail = req.user?.email ? String(req.user.email).trim().toLowerCase() : '';
+        const candidateReg = collections.rankXRegistrations.find().find((r) => {
+          if (r.studentId && r.studentId === req.user.id) return true;
+          const rMobile = r.mobile ? String(r.mobile).replace(/\D/g, '').slice(-10) : '';
+          if (cleanUserMobile && rMobile && rMobile === cleanUserMobile) return true;
+          const rEmail = r.email ? String(r.email).trim().toLowerCase() : '';
+          if (cleanUserEmail && rEmail && rEmail === cleanUserEmail) return true;
+          return false;
+        });
+
+        const hasPaid = Boolean(
+          requiredFee <= 0 ||
+          (candidateReg &&
+            (candidateReg.paymentStatus === 'PAID' ||
+              candidateReg.paymentStatus === 'PAID_OR_WAIVED' ||
+              Number(candidateReg.feePaid || 0) >= requiredFee))
+        );
+
+        if (!hasPaid) {
+          return errorResponse(
+            res,
+            `RANKEX CBT Exam is locked until ₹${requiredFee} registration fee payment is completed. Please pay from your RANKEX Portal first.`,
+            403
+          );
+        }
+      }
+    }
+
     // 2. Fetch questions belonging to this test or matching examType (+ subject if single-subject)
     let testQuestions = collections.questions.find({ testId: testDef.id });
     if (testQuestions.length === 0) {

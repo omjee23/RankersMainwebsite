@@ -123,7 +123,9 @@ async function sendAdminPasswordOtp(email, adminName = 'Administrator') {
 
   return {
     success: true,
-    message: `5-digit OTP sent successfully to ${cleanEmail}. Check your inbox or spam folder.`,
+    message: emailSent
+      ? `5-digit OTP sent successfully to ${cleanEmail}. Check your inbox or spam folder.`
+      : `5-digit verification OTP generated for ${cleanEmail}. (SMTP email is not configured on this server — check server logs or contact Admin.)`,
     emailSent,
     devOtp: (!transporter || process.env.NODE_ENV !== 'production') ? otp : undefined
   };
@@ -256,10 +258,100 @@ async function sendStudentPasswordOtp(email, studentName = 'Student') {
 
   return {
     success: true,
-    message: `5-digit OTP sent successfully to ${cleanEmail}. Check your inbox or spam folder.`,
+    message: emailSent
+      ? `5-digit OTP sent successfully to ${cleanEmail}. Check your inbox or spam folder.`
+      : `5-digit verification OTP generated for ${cleanEmail}. (SMTP email is not configured on this server — check server logs or contact Admin.)`,
     emailSent,
     devOtp: (!transporter || process.env.NODE_ENV !== 'production') ? otp : undefined
   };
+}
+
+/**
+ * Send Admission Approval & Student Portal Credentials to Student Email
+ */
+async function sendStudentAdmissionCredentialsEmail({
+  toEmail,
+  studentName = 'Student',
+  applicationNo = '',
+  studentId = '',
+  password = '',
+  stream = '',
+  targetClass = '',
+  centre = 'Vijay Nagar Main Campus, Indore',
+  portalUrl = 'https://rankerspath.co.in/'
+}) {
+  const cleanEmail = String(toEmail || '').trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    return {
+      success: false,
+      emailSent: false,
+      message: 'No valid student email address provided.'
+    };
+  }
+
+  console.log(`\n======================================================`);
+  console.log(`🎓 [ADMISSION APPROVED] STUDENT PORTAL CREDENTIALS`);
+  console.log(`📨 To: ${cleanEmail} (${studentName})`);
+  console.log(`🆔 Student ID: ${studentId} | Application No: ${applicationNo}`);
+  console.log(`======================================================\n`);
+
+  const transporter = getTransporter();
+  if (!transporter) {
+    return {
+      success: true,
+      emailSent: false,
+      message: `SMTP email is not configured on backend server yet. Credentials are saved (${cleanEmail}); configure SMTP_* env variables or use Email App / WhatsApp share.`
+    };
+  }
+
+  try {
+    const fromSender = process.env.EMAIL_FROM || process.env.SMTP_USER || process.env.EMAIL_USER || 'no-reply@rankerspath.co.in';
+    await transporter.sendMail({
+      from: `"RankersPath Admissions" <${fromSender}>`,
+      to: cleanEmail,
+      subject: `Admission Approved! Your RankersPath Student ID (${studentId})`,
+      html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 580px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
+          <div style="background: linear-gradient(135deg, #071126 0%, #0B1B3D 100%); padding: 28px 24px; text-align: center; border-bottom: 3px solid #F59E0B;">
+            <h2 style="margin: 0; font-size: 22px; color: #ffffff; letter-spacing: 0.5px;">RANKERSPATH</h2>
+            <p style="margin: 6px 0 0; font-size: 13px; color: #FBBF24; font-weight: 600;">Safalta Ka Sankalp &bull; Admission Confirmation</p>
+          </div>
+          <div style="padding: 28px; color: #1e293b;">
+            <p style="font-size: 15px; margin-top: 0;">Dear <strong>${studentName}</strong>,</p>
+            <p style="font-size: 14px; color: #475569; line-height: 1.6;">
+              Congratulations! Your admission application (<strong>${applicationNo}</strong>) for <strong>${stream} ${targetClass}</strong> at <strong>${centre}</strong> has been approved.
+            </p>
+            <div style="margin: 22px 0; padding: 18px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px;">
+              <p style="margin: 0 0 8px; font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: 700;">Your Student Portal Login Details</p>
+              <p style="margin: 4px 0; font-size: 14px;"><strong>Portal Link:</strong> <a href="${portalUrl}" style="color: #0B1B3D;">${portalUrl}</a></p>
+              <p style="margin: 4px 0; font-size: 14px;"><strong>Registered Email:</strong> ${cleanEmail}</p>
+              <p style="margin: 4px 0; font-size: 14px;"><strong>Student ID:</strong> <span style="font-family: monospace; font-weight: 800; color: #0B1B3D;">${studentId}</span></p>
+              <p style="margin: 4px 0; font-size: 14px;"><strong>Temporary Password:</strong> <span style="font-family: monospace; font-weight: 800; color: #0B1B3D;">${password}</span></p>
+            </div>
+            <p style="font-size: 13px; color: #475569; line-height: 1.6;">
+              You can log in using your <strong>Registered Email</strong> or <strong>Student ID</strong>. Inside the Student Portal, you can change your password anytime, or use <strong>Forgot Password</strong> with Email OTP if you ever forget it.
+            </p>
+            <hr style="border: none; border-top: 1px solid #f1f5f9; margin: 20px 0;" />
+            <p style="font-size: 12px; color: #94a3b8; margin-bottom: 0;">
+              Team RankersPath Indore &bull; Helpline: +91 9131435511
+            </p>
+          </div>
+        </div>
+      `
+    });
+    return {
+      success: true,
+      emailSent: true,
+      message: `Admission credentials email sent successfully to ${cleanEmail}.`
+    };
+  } catch (sendErr) {
+    console.warn(`⚠️ Failed sending admission credentials to ${cleanEmail}: ${sendErr.message}`);
+    return {
+      success: false,
+      emailSent: false,
+      message: `Could not send email via SMTP (${sendErr.message}). Please use the Email App button or WhatsApp share.`
+    };
+  }
 }
 
 /**
@@ -307,5 +399,6 @@ module.exports = {
   clearAdminEmailOtp,
   sendStudentPasswordOtp,
   verifyStudentEmailOtp,
-  clearStudentEmailOtp
+  clearStudentEmailOtp,
+  sendStudentAdmissionCredentialsEmail
 };

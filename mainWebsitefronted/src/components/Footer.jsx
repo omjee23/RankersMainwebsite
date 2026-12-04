@@ -24,6 +24,7 @@ export default function Footer({
   onOpenRSAT,
   onOpenRefundPolicy,
   onOpenAdmission,
+  onOpenTestSeries,
   onOpenCoursePage,
   onOpenCashfreePortal,
   onOpenAbout,
@@ -56,11 +57,12 @@ export default function Footer({
     { label: 'NEET-UG (Pre-Medical)', action: () => onOpenCoursePage?.('neet-ug') },
     { label: 'JEE (Main) Batch', action: () => onOpenCoursePage?.('jee-main') },
     { label: 'Foundation (Class 9 & 10)', action: () => onOpenCoursePage?.('pncf') },
+    { label: 'Dropper & AITS Test Series', action: onOpenTestSeries },
     { label: 'Courses & Fee Structure', sectionId: 'courses-fee' }
   ];
 
   const portalLinks = [
-    { label: 'Admission Form (2026–27)', action: onOpenAdmission },
+    { label: 'Apply for Admission (2026–27)', action: onOpenAdmission },
     { label: 'RSAT Scholarship Exam', action: onOpenRSAT },
     { label: 'RANKEX Talent Exam', action: onOpenRankX },
     { label: 'Online Fee Portal', action: onOpenCashfreePortal },

@@ -18,6 +18,7 @@ import {
   BookOpen
 } from 'lucide-react';
 import { RankersPathBrandLogo } from './RankersPathLogo';
+import RsatLogo from './RsatLogo';
 
 export default function Hero({ cmsContent, onOpenRankX, onOpenRSAT, onOpenEnquiry, onOpenAdmission }) {
   // Slider state
@@ -25,6 +26,7 @@ export default function Hero({ cmsContent, onOpenRankX, onOpenRSAT, onOpenEnquir
   const waNum = String(cmsContent?.whatsappNumber || '919131435511').replace(/\D/g, '');
   const nextBatchDate = cmsContent?.nextBatchDate || '24 June 2026';
   const dropperNotice = cmsContent?.dropperBatchAlert || 'Zero distraction, dedicated 1:1 doubt clearance, and personalized rank mentoring by senior Kota legends.';
+  const instituteQuote = cmsContent?.instituteQuote || 'Student aur parents ka vishwas — RankersPath banaye har baccha khaas';
 
   // 4 Panoramic Slides (Panoramic Banner Carousel)
   const slides = [
@@ -36,11 +38,11 @@ export default function Hero({ cmsContent, onOpenRankX, onOpenRSAT, onOpenEnquir
       titleHighlight: 'RANKERSPATH',
       titleSub: 'AT',
       cityName: 'Indore',
-      subtitle: 'Excellence in JEE and NEET preparation is closer than ever.',
-      features: ['Vijay Nagar Main Campus, Indore', '25+ Yrs Exp. Core Founding Mentors', '30–40 Students per Batch'],
+      subtitle: instituteQuote,
+      features: [`Next Batch: ${nextBatchDate}`, 'Vijay Nagar Main Campus, Indore', '25+ Yrs Exp. Core Founding Mentors'],
       ctaText: 'Register for RANKEX 2027',
       ctaAction: onOpenRankX,
-      secondaryText: 'Official Admission Form',
+      secondaryText: 'Apply for Admission',
       secondaryAction: onOpenAdmission
     },
     {
@@ -159,6 +161,10 @@ export default function Hero({ cmsContent, onOpenRankX, onOpenRSAT, onOpenEnquir
                             className="h-12 sm:h-16 lg:h-20 w-auto object-contain drop-shadow-xl select-none"
                             draggable="false"
                           />
+                        </span>
+                      ) : slide.id === 3 ? (
+                        <span className="inline-flex items-center bg-white/95 px-3.5 py-1.5 rounded-2xl shadow-xl">
+                          <RsatLogo className="h-10 sm:h-14 lg:h-16 w-auto drop-shadow-xs" />
                         </span>
                       ) : (
                         slide.titleHighlight

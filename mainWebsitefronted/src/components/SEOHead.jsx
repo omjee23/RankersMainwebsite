@@ -36,6 +36,13 @@ const SEO_MAP = {
     canonical: 'https://rankerspath.co.in/courses/foundation',
     ogImage: 'https://rankerspath.co.in/assets/web/founder-sandeep.jpg'
   },
+  'test-series': {
+    title: 'IIT-JEE Dropper & NEET-UG Online CBT Test Series 2026–27 | RankersPath Indore',
+    description: 'All-India NTA pattern CBT + Hybrid Test Series for IIT-JEE Droppers, Class 11, 12 & NEET-UG. Full & Part syllabus mocks, error diagnostics, and Indore campus sittings.',
+    keywords: 'IIT JEE dropper test series, RankersPath test series, JEE Main NTA mock test Indore, NEET UG test series Indore',
+    canonical: 'https://rankerspath.co.in/iit-jee/dropper/test-series',
+    ogImage: 'https://rankerspath.co.in/assets/web/hero.jpg'
+  },
   'about': {
     title: 'About RankersPath — Safalta Ka Sankalp | Premier JEE & NEET Coaching Indore',
     description: 'RankersPath Indore is founded by senior Kota directors with 25+ years experience. Strict 30-student micro-batches, personal mentorship, and Super-30 scholarship programs.',

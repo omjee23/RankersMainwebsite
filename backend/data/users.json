@@ -28,5 +28,52 @@
     "role": "admin",
     "mobile": "8707258045",
     "password": "$2b$10$QSMMh/23.oeOcmAholmYFu8jNUJYpqoo9ObseuzCcrSNxY2/PBAI6"
+  },
+  {
+    "id": "a335c906-ce92-4e7a-9d68-1d0735ce93d9",
+    "createdAt": "2026-12-03T17:34:29.335Z",
+    "updatedAt": "2026-12-03T17:36:23.854Z",
+    "fullName": "TEST STUDENT",
+    "mobile": "9999911111",
+    "email": "",
+    "role": "student",
+    "isEnrolled": true,
+    "studentId": "Rankers@1001",
+    "password": "$2b$10$pagX3YimlXvRsdGvd3Krc.XCFEo7RhOt4NCxRrtDSLeKuVzrvL2ra",
+    "targetClass": "XI studying",
+    "targetStream": "NEET",
+    "centreName": "Vijay Nagar Main Campus",
+    "admissionNo": "RP-ADM-2026-0101",
+    "batchName": "NEET Achiever Batch 2026-27",
+    "verifiedAt": "2026-12-03T17:34:29.331Z"
+  },
+  {
+    "id": "8d769e86-8d12-43d7-b48a-b8449df67a2e",
+    "createdAt": "2026-12-03T17:55:28.772Z",
+    "updatedAt": "2026-12-03T18:08:43.488Z",
+    "fullName": "ram",
+    "email": "ramji@gmail.com",
+    "mobile": "8319153345",
+    "password": "$2b$10$jg2XQD0tBYc4YSBn5rAdWuhY6HsoXnL/Tk47ndO/1sRzxZsxMXvPq",
+    "role": "student",
+    "targetStream": "NEET",
+    "targetClass": "11th",
+    "originExam": "RSAT",
+    "signupAt": "2026-12-03T17:55:28.772Z",
+    "lastLoginAt": "2026-12-03T18:08:43.488Z"
+  },
+  {
+    "id": "bc4efbbb-6fb2-480d-a90e-5ea5a0e0f2ce",
+    "createdAt": "2026-12-03T18:10:24.448Z",
+    "updatedAt": "2026-12-03T18:10:24.448Z",
+    "fullName": "ram",
+    "email": "ram@gmail.com",
+    "mobile": "9826548789",
+    "password": "$2b$10$pqEJrs/IFCxHhd/YgMyvMOTgieghBDBtilu9DWEyiLejwTorajUw2",
+    "role": "student",
+    "originExam": "RANKEX",
+    "targetClass": "11th",
+    "targetStream": "IIT_JEE",
+    "signupAt": "2026-12-03T18:10:24.448Z"
   }
 ]

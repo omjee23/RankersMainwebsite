@@ -71,7 +71,7 @@ function readCompressedImage(file, maxWidth = 800, quality = 0.85) {
   });
 }
 
-export default function AdmissionFormView({ onBack }) {
+export default function AdmissionFormView({ onBack, isModal = false }) {
   // 'hub' (initial Apply / Offline choice) | 'online' (clean online form) | 'offline' (official 2-page printable form)
   const [activeMode, setActiveMode] = useState('hub');
   const [formMode, setFormMode] = useState('fill'); // 'fill' or 'print-blank' inside offline sheet
@@ -247,7 +247,7 @@ export default function AdmissionFormView({ onBack }) {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     setErrorMessage('');
 
     if (!formData.firstName.trim()) {
@@ -258,6 +258,11 @@ export default function AdmissionFormView({ onBack }) {
       setErrorMessage('Please enter at least one contact mobile number.');
       return;
     }
+    const cleanEmail = (formData.email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorMessage('Student Email ID is compulsory. Please enter a valid email address (used for approval notification, login & password reset OTP).');
+      return;
+    }
     if (!formData.declarationAccepted) {
       setErrorMessage('Please accept the declaration terms to proceed.');
       return;
@@ -265,7 +270,7 @@ export default function AdmissionFormView({ onBack }) {
 
     setSubmitting(true);
     try {
-      const res = await api.submitAdmission(formData);
+      const res = await api.submitAdmission({ ...formData, email: cleanEmail.toLowerCase() });
       if (res.success) {
         setSubmitSuccess(res.data);
       } else {
@@ -298,18 +303,20 @@ export default function AdmissionFormView({ onBack }) {
   // ============================================================================
   if (activeMode === 'hub') {
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-800 py-8 sm:py-12 px-4">
+      <div className={`${isModal ? 'bg-slate-50 text-slate-800 p-4 sm:p-6' : 'min-h-screen bg-slate-50 text-slate-800 py-8 sm:py-12 px-4'}`}>
         <div className="max-w-4xl mx-auto space-y-6">
-          <div>
-            <button
-              type="button"
-              onClick={onBack}
-              className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-brand-navy bg-white hover:bg-slate-100 border border-slate-200 px-4 py-2.5 rounded-xl shadow-xs transition cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-              <span>Back to Website</span>
-            </button>
-          </div>
+          {!isModal && (
+            <div>
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-brand-navy bg-white hover:bg-slate-100 border border-slate-200 px-4 py-2.5 rounded-xl shadow-xs transition cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                <span>Back to Website</span>
+              </button>
+            </div>
+          )}
 
           <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
             <div className="p-6 sm:p-10 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-6 bg-gradient-to-br from-white via-slate-50/70 to-amber-50/40">
@@ -351,7 +358,11 @@ export default function AdmissionFormView({ onBack }) {
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Print filled application receipt after submit</span>
+                      <span>Submit online without printing (print copy optional)</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>Approval &amp; Student Login sent via Email / WhatsApp</span>
                     </li>
                   </ul>
                 </div>
@@ -418,7 +429,7 @@ export default function AdmissionFormView({ onBack }) {
   // ============================================================================
   if (activeMode === 'online') {
     return (
-      <div className="min-h-screen bg-slate-100 text-slate-800 py-6 sm:py-10 px-4">
+      <div className={`${isModal ? 'bg-slate-100 text-slate-800 p-4 sm:p-6' : 'min-h-screen bg-slate-100 text-slate-800 py-6 sm:py-10 px-4'}`}>
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Top Bar */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
@@ -858,7 +869,7 @@ export default function AdmissionFormView({ onBack }) {
 
                 <div>
                   <label htmlFor="adm-email" className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Email ID <span className="text-red-600">*</span>
+                    Student Email ID <span className="text-red-600">*</span>
                   </label>
                   <input
                     id="adm-email"
@@ -871,6 +882,9 @@ export default function AdmissionFormView({ onBack }) {
                     placeholder="student@example.com"
                     className={inputClass}
                   />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Admin approval details, Student ID &amp; Forgot Password OTP will be sent to this email.
+                  </p>
                 </div>
 
                 <div>
@@ -1275,23 +1289,34 @@ export default function AdmissionFormView({ onBack }) {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
               <p className="text-xs text-slate-500 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-                <span>Documents attached: {uploadedDocsCount + (formData.photoUrl ? 1 : 0)}</span>
+                <span>Documents attached: {uploadedDocsCount + (formData.photoUrl ? 1 : 0)} &bull; Printout NOT required to submit</span>
               </p>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="bg-brand-navy hover:bg-[#081533] text-white px-7 py-3.5 rounded-xl font-black text-sm uppercase tracking-wider shadow-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                {submitting ? (
-                  <span>Submitting Application...</span>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4 text-brand-yellow" aria-hidden="true" />
-                    <span>Submit Admission Application</span>
-                  </>
-                )}
-              </button>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => openOfflineSheetAndPrint('fill', false)}
+                  className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-4 py-3.5 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-slate-600" aria-hidden="true" />
+                  <span>Preview Printable Copy</span>
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="bg-brand-navy hover:bg-[#081533] text-white px-7 py-3.5 rounded-xl font-black text-sm uppercase tracking-wider shadow-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {submitting ? (
+                    <span>Submitting Application...</span>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4 text-brand-yellow" aria-hidden="true" />
+                      <span>Submit Without Print</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </form>
         </div>
@@ -1316,8 +1341,8 @@ export default function AdmissionFormView({ onBack }) {
               <h2 id="adm-success-title" className="text-2xl font-black text-brand-navy mt-3 mb-1">
                 Congratulations, {submitSuccess.firstName}!
               </h2>
-              <p className="text-xs text-slate-600 mb-6">
-                Your official admission form for <strong>{submitSuccess.stream} ({submitSuccess.targetClass})</strong> has been registered with RankersPath Indore.
+              <p className="text-xs text-slate-600 mb-6 leading-relaxed">
+                Your online admission form for <strong>{submitSuccess.stream} ({submitSuccess.targetClass})</strong> has been submitted directly to Admin — <strong>no printout is required</strong>. After Admin approval, your Student Portal ID &amp; password will be sent to your email (<strong className="font-mono text-slate-800">{submitSuccess.email || formData.email || 'provided email'}</strong>).
               </p>
 
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-left space-y-2 mb-6 text-xs">
@@ -1345,6 +1370,12 @@ export default function AdmissionFormView({ onBack }) {
                     {submitSuccess.studentMobile || submitSuccess.parentMobile}
                   </span>
                 </div>
+                <div className="flex justify-between items-center py-1 border-b border-slate-200">
+                  <span className="text-slate-500">Registered Email:</span>
+                  <span className="font-bold text-slate-800 break-all">
+                    {submitSuccess.email || formData.email || '—'}
+                  </span>
+                </div>
                 <div className="flex justify-between items-center py-1">
                   <span className="text-slate-500">Centre:</span>
                   <span className="font-bold text-slate-800">Vijay Nagar Main Campus, Indore</span>
@@ -1354,22 +1385,22 @@ export default function AdmissionFormView({ onBack }) {
               <div className="flex flex-col sm:flex-row gap-3">
                 <button
                   type="button"
-                  onClick={() => openOfflineSheetAndPrint('fill', true)}
-                  className="flex-1 py-3 px-4 bg-brand-navy hover:bg-[#081533] text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition shadow-md cursor-pointer"
-                >
-                  <Printer className="w-4 h-4 text-brand-yellow" aria-hidden="true" />
-                  <span>Print / Save Official Form</span>
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => {
                     setSubmitSuccess(null);
                     onBack();
                   }}
-                  className="flex-1 py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-xs transition cursor-pointer"
+                  className="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-xs transition shadow-md cursor-pointer"
                 >
-                  Return to Website
+                  Done (Continue Without Print)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openOfflineSheetAndPrint('fill', true)}
+                  className="flex-1 py-3 px-4 bg-slate-100 hover:bg-slate-200 text-brand-navy rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-brand-navy" aria-hidden="true" />
+                  <span>Optional: Print / Save PDF</span>
                 </button>
               </div>
             </div>
@@ -1383,7 +1414,7 @@ export default function AdmissionFormView({ onBack }) {
   // MODE 3: OFFICIAL 2-PAGE PRINTABLE PAPER FORM (Unchanged Design, New Logo)
   // ============================================================================
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-800 py-6 sm:py-10 print:p-0 print:bg-white">
+    <div className={`${isModal ? 'bg-slate-100 text-slate-800 p-4 sm:p-6' : 'min-h-screen bg-slate-100 text-slate-800 py-6 sm:py-10'} print:p-0 print:bg-white`}>
       {/* Top Floating Control Bar (Hidden on print) */}
       <div className="max-w-5xl mx-auto px-4 mb-6 print:hidden">
         <div className="bg-white rounded-2xl shadow-md border border-slate-200/80 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
@@ -1403,6 +1434,17 @@ export default function AdmissionFormView({ onBack }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {!submitSuccess && (
+              <button
+                type="button"
+                onClick={() => setActiveMode('online')}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Fill &amp; Submit Online (No Print)</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => openOfflineSheetAndPrint('print-blank', true)}
