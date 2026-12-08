@@ -299,6 +299,10 @@ export default function RankXModal({
         throw new Error(orderRes.message || 'Failed to initialize Cashfree payment session');
       }
 
+      try {
+        sessionStorage.setItem('rp_pending_cf_flow', 'RANKEX');
+      } catch (_) {}
+
       // 2. Open Cashfree Checkout Modal
       const checkoutResult = await openCashfreeCheckout({
         paymentSessionId,
@@ -306,12 +310,26 @@ export default function RankXModal({
         returnUrl: `${window.location.origin}/?cf_order_id=${orderId}`
       });
 
-      if (!checkoutResult || checkoutResult.cancelled) {
-        setLoading(false);
-        return;
-      }
-      if (!checkoutResult.success) {
-        throw new Error(checkoutResult.error?.message || 'Cashfree payment was not completed');
+      // Even if user closed the modal right after paying by QR/UPI, verify once server-side first
+      if (!checkoutResult || checkoutResult.cancelled || checkoutResult.redirected) {
+        const silentVerify = await api.verifyCashfreePayment({
+          order_id: orderId,
+          paymentSessionId,
+          orderAmount: rankxFeeAmount
+        }).catch(() => null);
+        if (!silentVerify || !silentVerify.success) {
+          setLoading(false);
+          return;
+        }
+      } else if (!checkoutResult.success) {
+        const fallbackVerify = await api.verifyCashfreePayment({
+          order_id: orderId,
+          paymentSessionId,
+          orderAmount: rankxFeeAmount
+        }).catch(() => null);
+        if (!fallbackVerify || !fallbackVerify.success) {
+          throw new Error(checkoutResult.error?.message || 'Cashfree payment was not completed');
+        }
       }
 
       // 3. Verify Cashfree Payment
@@ -324,6 +342,9 @@ export default function RankXModal({
       if (!verifyRes || !verifyRes.success) {
         throw new Error(verifyRes?.message || 'Payment verification failed');
       }
+      try {
+        sessionStorage.removeItem('rp_pending_cf_flow');
+      } catch (_) {}
 
       // 4. Complete RANKEX registration with verified payment
       const res = await api.registerRankX({

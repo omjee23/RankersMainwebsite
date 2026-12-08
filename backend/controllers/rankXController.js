@@ -163,24 +163,43 @@ async function registerRankX(req, res, next) {
       registration = collections.rankXRegistrations.create(regData);
     }
 
-    // Log payment in ledger
-    collections.payments.create({
-      studentId,
-      studentName: studentName || user.fullName,
-      mobile: studentMobile,
-      amount: getConfiguredRankXFee(),
-      purpose: 'RANKEX_SCHOLARSHIP_EXAM_FEE',
-      status: 'SUCCESS',
-      paymentMode: paymentMode || 'CASHFREE',
-      transactionId: regData.transactionId,
-      metadata: {
-        rollNumber,
-        stream,
-        targetClass,
-        examMode: regData.examMode
-      },
-      paidAt: new Date().toISOString()
-    });
+    // Log or link payment in ledger without duplicating Cashfree record
+    const existingPayment = (orderId ? (collections.payments.findOne({ orderId }) || collections.payments.findOne({ transactionId: orderId })) : null) ||
+      (transactionId ? (collections.payments.findOne({ cfPaymentId: transactionId }) || collections.payments.findOne({ transactionId })) : null);
+    if (existingPayment) {
+      collections.payments.findByIdAndUpdate(existingPayment.id, {
+        studentId,
+        studentName: studentName || user.fullName,
+        mobile: studentMobile,
+        purpose: existingPayment.purpose || 'RANKEX_SCHOLARSHIP_EXAM_FEE',
+        metadata: {
+          ...(existingPayment.metadata || {}),
+          rollNumber,
+          stream,
+          targetClass,
+          examMode: regData.examMode
+        }
+      });
+    } else {
+      collections.payments.create({
+        studentId,
+        studentName: studentName || user.fullName,
+        mobile: studentMobile,
+        amount: getConfiguredRankXFee(),
+        purpose: 'RANKEX_SCHOLARSHIP_EXAM_FEE',
+        status: 'SUCCESS',
+        paymentMode: paymentMode || 'CASHFREE',
+        transactionId: regData.transactionId,
+        orderId: orderId || null,
+        metadata: {
+          rollNumber,
+          stream,
+          targetClass,
+          examMode: regData.examMode
+        },
+        paidAt: new Date().toISOString()
+      });
+    }
 
     return successResponse(res, 'RANKEX 2027 Registration & Fee Payment Completed Successfully!', registration, 201);
   } catch (err) {

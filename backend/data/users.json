@@ -50,7 +50,7 @@
   {
     "id": "8d769e86-8d12-43d7-b48a-b8449df67a2e",
     "createdAt": "2026-12-03T17:55:28.772Z",
-    "updatedAt": "2026-12-03T18:08:43.488Z",
+    "updatedAt": "2026-12-08T13:41:28.019Z",
     "fullName": "ram",
     "email": "ramji@gmail.com",
     "mobile": "8319153345",
@@ -60,7 +60,7 @@
     "targetClass": "11th",
     "originExam": "RSAT",
     "signupAt": "2026-12-03T17:55:28.772Z",
-    "lastLoginAt": "2026-12-03T18:08:43.488Z"
+    "lastLoginAt": "2026-12-08T13:41:28.019Z"
   },
   {
     "id": "bc4efbbb-6fb2-480d-a90e-5ea5a0e0f2ce",
@@ -75,5 +75,62 @@
     "targetClass": "11th",
     "targetStream": "IIT_JEE",
     "signupAt": "2026-12-03T18:10:24.448Z"
+  },
+  {
+    "id": "60b9f71a-72a9-4ac2-82e4-58e753333b99",
+    "createdAt": "2026-12-08T13:58:43.861Z",
+    "updatedAt": "2026-12-08T13:58:43.861Z",
+    "fullName": "QR Verify Student",
+    "mobile": "9876543219",
+    "role": "student",
+    "targetClass": "11th",
+    "targetStream": "NEET",
+    "schoolName": "",
+    "verifiedAt": "2026-12-08T13:58:43.861Z"
+  },
+  {
+    "id": "54e65951-6eea-44e3-af02-b53b487eb342",
+    "createdAt": "2026-12-08T20:15:30.628Z",
+    "updatedAt": "2026-12-08T20:15:30.628Z",
+    "fullName": "Test RSAT",
+    "email": "testrsatsignup99@example.com",
+    "mobile": "9876549988",
+    "password": "$2b$10$1vYfrup/bTtXuRN/Y1odPuLpMuKcWUP9O1w7uMr9QvHgzcGu1bUL.",
+    "role": "student",
+    "targetStream": "NEET",
+    "targetClass": "11th",
+    "originExam": "RSAT",
+    "signupAt": "2026-12-08T20:15:30.622Z",
+    "lastLoginAt": "2026-12-08T20:15:30.627Z"
+  },
+  {
+    "id": "7888c382-c1e2-4d96-bf63-200421ea0128",
+    "createdAt": "2026-12-08T20:16:58.557Z",
+    "updatedAt": "2026-12-08T20:16:58.557Z",
+    "fullName": "Test Instant RSAT",
+    "email": "instanttest@example.com",
+    "mobile": "9876548877",
+    "password": "$2b$10$JZETgBOnAIXmBvMUtp1sR.7hYK27ndevEiw0XbFV/rVpTyVbnYK7i",
+    "role": "student",
+    "targetStream": "NEET",
+    "targetClass": "11th",
+    "originExam": "RSAT",
+    "signupAt": "2026-12-08T20:16:58.557Z",
+    "lastLoginAt": "2026-12-08T20:16:58.557Z"
+  },
+  {
+    "id": "93949da4-8e42-4182-a3bc-9063367402ff",
+    "createdAt": "2026-12-08T20:37:19.610Z",
+    "updatedAt": "2026-12-08T20:37:19.610Z",
+    "fullName": "sahil",
+    "email": "md5239619@gmail.com",
+    "mobile": "8299741591",
+    "password": "$2b$10$pqrBGjs6l1ekKd34hrXgZuTS1uAJLwz.m1oE8AtW.S5EJGV/CD67i",
+    "role": "student",
+    "targetStream": "NEET",
+    "targetClass": "11th",
+    "originExam": "RSAT",
+    "signupAt": "2026-12-08T20:37:19.610Z",
+    "lastLoginAt": "2026-12-08T20:37:19.610Z"
   }
 ]

@@ -22,11 +22,13 @@ import {
   EyeOff,
   Mail,
   LogOut,
-  Pencil
+  Pencil,
+  QrCode,
+  RefreshCw
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { api } from '../services/api';
-import { openCashfreeCheckout } from '../utils/cashfree';
+import { openCashfreeCheckout, tryMountCashfreeUpiQr } from '../utils/cashfree';
 import RsatLogo, { RsatBrandText } from './RsatLogo';
 
 const TIME_SLOTS = [
@@ -62,6 +64,10 @@ export default function RSATPaymentModal({
   const [autoRedirectTimer, setAutoRedirectTimer] = useState(3);
   const [feeConfig, setFeeConfig] = useState(null);
   const [paymentError, setPaymentError] = useState('');
+  const [pendingCashfreeOrder, setPendingCashfreeOrder] = useState(null); // { orderId, paymentSessionId, environment }
+  const [qrState, setQrState] = useState('IDLE'); // 'IDLE' | 'LOADING' | 'INLINE_ACTIVE' | 'MODAL_ACTIVE'
+  const qrCleanupRef = useRef(null);
+  const pollIntervalRef = useRef(null);
   const dialogPanelRef = useRef(null);
   const pressedOutsideRef = useRef(false);
 
@@ -129,27 +135,35 @@ export default function RSATPaymentModal({
   const handleStudentLogin = async (e) => {
     if (e) e.preventDefault();
     setAuthError('');
-    if (!authEmail.trim() || !authPassword.trim()) {
-      setAuthError('Please enter both student email and password');
+    setRsatSuccessMsg('');
+    const cleanEmail = authEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setAuthError('Please enter a valid registered email address');
+      return;
+    }
+    if (!authPassword.trim()) {
+      setAuthError('Please enter your account password');
       return;
     }
     setAuthLoading(true);
     try {
       const res = await api.studentEmailLogin({
-        email: authEmail.trim(),
+        email: cleanEmail,
         password: authPassword.trim(),
         originExam: 'RSAT'
       });
       if (res.success && res.data?.user) {
-        if (onLoginSuccess) onLoginSuccess(res.data.user);
+        const loggedUser = res.data.user;
+        if (onLoginSuccess) onLoginSuccess(loggedUser);
         setForm(prev => ({
           ...prev,
-          fullName: res.data.user.fullName || prev.fullName,
-          email: res.data.user.email || authEmail.trim(),
-          mobile: res.data.user.mobile || prev.mobile,
-          stream: res.data.user.targetStream || prev.stream,
-          targetClass: res.data.user.targetClass || prev.targetClass
+          fullName: loggedUser.fullName || prev.fullName,
+          email: loggedUser.email || cleanEmail,
+          mobile: loggedUser.mobile || prev.mobile,
+          stream: loggedUser.targetStream || prev.stream,
+          targetClass: loggedUser.targetClass || prev.targetClass
         }));
+        setRsatSuccessMsg(`Welcome back, ${loggedUser.fullName}! Your RSAT profile is ready.`);
         setStep('PAYMENT');
       } else {
         setAuthError(res.message || 'Invalid email or password. Please try again or create an account.');
@@ -164,29 +178,37 @@ export default function RSATPaymentModal({
   const handleStudentSignup = async (e) => {
     if (e) e.preventDefault();
     setAuthError('');
-    if (!form.fullName.trim()) {
+    setRsatSuccessMsg('');
+
+    const cleanName = form.fullName.trim();
+    const cleanEmail = (authEmail || form.email || '').trim().toLowerCase();
+    const cleanMobile = String(form.mobile || '').replace(/\D/g, '').slice(-10);
+    const cleanPassword = authPassword.trim();
+
+    if (!cleanName) {
       setAuthError('Please enter student full name');
       return;
     }
-    if (!authEmail.trim() || !authEmail.includes('@')) {
-      setAuthError('Please enter a valid email address');
-      return;
-    }
-    if (!form.mobile || form.mobile.length < 10) {
+    if (!cleanMobile || cleanMobile.length !== 10) {
       setAuthError('Please enter a valid 10-digit mobile number');
       return;
     }
-    if (!authPassword || authPassword.length < 6) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setAuthError('Please enter a valid email address');
+      return;
+    }
+    if (!cleanPassword || cleanPassword.length < 6) {
       setAuthError('Password must be at least 6 characters long');
       return;
     }
+
     setAuthLoading(true);
     try {
       const res = await api.studentEmailSignup({
-        fullName: form.fullName.trim(),
-        email: authEmail.trim(),
-        mobile: form.mobile.trim(),
-        password: authPassword.trim(),
+        fullName: cleanName,
+        email: cleanEmail,
+        mobile: cleanMobile,
+        password: cleanPassword,
         targetStream: form.stream,
         targetClass: form.targetClass,
         schoolName: form.schoolName,
@@ -194,19 +216,25 @@ export default function RSATPaymentModal({
         originExam: 'RSAT'
       });
       if (res.success && res.data?.user) {
-        if (onLoginSuccess) onLoginSuccess(res.data.user);
+        const createdUser = res.data.user;
+        if (onLoginSuccess) onLoginSuccess(createdUser);
         setForm(prev => ({
           ...prev,
-          fullName: res.data.user.fullName,
-          email: res.data.user.email,
-          mobile: res.data.user.mobile
+          fullName: createdUser.fullName || cleanName,
+          email: createdUser.email || cleanEmail,
+          mobile: createdUser.mobile || cleanMobile
         }));
+        setRsatSuccessMsg(
+          createdUser.rollNumber
+            ? `Registered! Candidate Roll No: ${createdUser.rollNumber}. Complete ₹${rsatFeeAmount} fee below to unlock Exam.`
+            : `Registered successfully! Complete ₹${rsatFeeAmount} fee below to unlock your RSAT CBT exam.`
+        );
         setStep('PAYMENT');
       } else {
-        setAuthError(res.message || 'Sign up failed. Please try again.');
+        setAuthError(res.message || 'Sign up failed. Please check details and try again.');
       }
     } catch (err) {
-      setAuthError(err.message || 'Sign up request failed.');
+      setAuthError(err.message || 'Sign up request failed. Please try again.');
     } finally {
       setAuthLoading(false);
     }
@@ -273,14 +301,60 @@ export default function RSATPaymentModal({
     }
   };
 
-  // Intelligent initial step routing
+  // Cleanup inline Cashfree QR & poll intervals cleanly
+  const stopQrAndPolling = () => {
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+    if (qrCleanupRef.current) {
+      try {
+        qrCleanupRef.current();
+      } catch (_) {
+        // ignore
+      }
+      qrCleanupRef.current = null;
+    }
+    setQrState('IDLE');
+  };
+
+  useEffect(() => {
+    return () => {
+      stopQrAndPolling();
+    };
+  }, []);
+
+  // Intelligent initial step routing + Cashfree redirect return recovery
   useEffect(() => {
     if (isOpen) {
+      // 1. Check if returning from Cashfree HTTPS redirect (?cf_order_id=...)
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const cfRedirectOrderId = urlParams.get('cf_order_id') || urlParams.get('order_id');
+        const pendingRaw = sessionStorage.getItem('rp_pending_rsat_order');
+        if (cfRedirectOrderId && pendingRaw) {
+          const parsed = JSON.parse(pendingRaw);
+          if (parsed?.orderId === cfRedirectOrderId) {
+            if (parsed.form) {
+              setForm((prev) => ({ ...prev, ...parsed.form }));
+            }
+            setPendingCashfreeOrder({ orderId: cfRedirectOrderId });
+            setStep('PAYMENT');
+            const cleanUrl = `${window.location.pathname}${window.location.hash || ''}`;
+            window.history.replaceState({}, document.title, cleanUrl);
+            verifyPendingRsatOrder(cfRedirectOrderId, parsed.form || form, false);
+            return;
+          }
+        }
+      } catch (_) {
+        // ignore URL recovery parse error
+      }
+
       const mobileToCheck = user?.mobile || form.mobile;
       if (mobileToCheck) {
         const localPaid = localStorage.getItem(`rp_rsat_paid_${mobileToCheck}`);
         if (localPaid) {
-          // Already paid ₹100! Move directly to exam timing options
+          // Already paid! Move directly to exam timing options
           setStep('TIME_SELECT');
           setTransactionData({
             rollNumber: localPaid,
@@ -292,7 +366,7 @@ export default function RSATPaymentModal({
         }
       }
 
-      // If user is already logged in but not paid ₹100, go straight to payment step
+      // If user is already logged in but not paid, go straight to payment step
       if (user && user.mobile) {
         setStep('PAYMENT');
       } else {
@@ -300,6 +374,7 @@ export default function RSATPaymentModal({
       }
     } else {
       // Reset state on close
+      stopQrAndPolling();
       setStep('FORM');
       setLoading(false);
     }
@@ -348,118 +423,280 @@ export default function RSATPaymentModal({
 
 
 
-  const handleProcessCashfreePayment = async () => {
-    setLoading(true);
+  const completeVerifiedRsatRegistration = async ({ orderId, verifyData, formSnapshot }) => {
+    const activeForm = formSnapshot || form;
+    const studentName = activeForm.fullName || user?.fullName || 'RSAT Aspirant';
+    const studentMobile = activeForm.mobile || user?.mobile || '';
+    const studentEmail = activeForm.email || user?.email || `${studentMobile}@student.rankerspath.in`;
+
+    const res = await api.registerRSAT({
+      fullName: studentName,
+      mobile: studentMobile,
+      email: studentEmail,
+      stream: activeForm.stream,
+      targetClass: activeForm.targetClass,
+      schoolName: activeForm.schoolName,
+      preferredCentre: activeForm.preferredCentre,
+      paymentMode: verifyData?.payment_method || 'CASHFREE',
+      transactionId: verifyData?.cf_payment_id || orderId,
+      orderId: orderId,
+      gateway: 'CASHFREE'
+    });
+
+    stopQrAndPolling();
+    setLoading(false);
+
+    if (res.success && res.data) {
+      try {
+        sessionStorage.removeItem('rp_pending_rsat_order');
+        sessionStorage.removeItem('rp_pending_cf_flow');
+      } catch (_) {}
+
+      const rollNumber = res.data.registration?.rollNumber || `RSAT-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+      const paidAmt = res.data.registration?.feePaid || verifyData?.order_amount || rsatFeeAmount;
+
+      if (studentMobile) {
+        localStorage.setItem(`rp_rsat_paid_${studentMobile}`, rollNumber);
+      }
+
+      setPendingCashfreeOrder(null);
+      setTransactionData({
+        rollNumber,
+        studentName,
+        feePaid: paidAmt,
+        transactionId: verifyData?.cf_payment_id || orderId,
+        orderId,
+        gateway: 'CASHFREE',
+        qrCodeDataUrl: res.data.registration?.qrCodeDataUrl || null,
+        examId: res.data.examId || 'test-rsat-scholarship'
+      });
+
+      setStep('TIME_SELECT');
+      try {
+        confetti({
+          particleCount: 100,
+          spread: 70,
+          origin: { y: 0.6 }
+        });
+      } catch (e) {
+        // ignore
+      }
+      return true;
+    }
+
+    setPaymentError(res.message || 'Registration recording failed. Please contact support with your Order ID.');
+    return false;
+  };
+
+  const verifyPendingRsatOrder = async (orderIdToCheck, formSnapshot = form, silentIfUnpaid = false) => {
+    if (!orderIdToCheck) return false;
+    if (!silentIfUnpaid) {
+      setLoading(true);
+      setPaymentError('');
+    }
     try {
-      const studentName = form.fullName || user?.fullName || 'RSAT Aspirant';
-      const studentMobile = form.mobile || user?.mobile || '';
-      const studentEmail = form.email || user?.email || `${studentMobile}@student.rankerspath.in`;
-
-      // 1. Create Cashfree PG v3 Order
-      const orderRes = await api.createCashfreeOrder({
-        amount: rsatFeeAmount,
-        currency: 'INR',
-        studentId: user?.id || null,
-        orderNote: `RSAT 2026-27 Fee - ${studentName}`,
-        customerDetails: {
-          name: studentName,
-          phone: studentMobile,
-          email: studentEmail
-        },
-        purpose: 'RSAT_EXAM_FEE',
-        customerNotes: {
-          stream: form.stream,
-          targetClass: form.targetClass,
-          centre: form.preferredCentre
-        }
-      });
-
-      const orderData = orderRes.data || orderRes;
-      const paymentSessionId = orderData.paymentSessionId || orderData.payment_session_id;
-      const orderId = orderData.orderId || orderData.order_id;
-      const cfEnv = orderData.environment;
-
-      if (!orderRes.success || !paymentSessionId) {
-        throw new Error(orderRes.message || 'Failed to initialize Cashfree payment session');
-      }
-
-      // 2. Open Cashfree Checkout Modal
-      const checkoutResult = await openCashfreeCheckout({
-        paymentSessionId,
-        environment: cfEnv,
-        returnUrl: `${window.location.origin}/?cf_order_id=${orderId}`
-      });
-
-      if (!checkoutResult || checkoutResult.cancelled) {
-        setLoading(false);
-        return;
-      }
-      if (!checkoutResult.success) {
-        throw new Error(checkoutResult.error?.message || 'Cashfree payment was not completed');
-      }
-
-      // 3. Verify Cashfree Payment
       const verifyRes = await api.verifyCashfreePayment({
-        order_id: orderId,
-        paymentSessionId,
+        order_id: orderIdToCheck,
         orderAmount: rsatFeeAmount
       });
 
-      if (!verifyRes || !verifyRes.success) {
-        throw new Error(verifyRes?.message || 'Payment verification failed');
+      if (verifyRes && verifyRes.success) {
+        return await completeVerifiedRsatRegistration({
+          orderId: orderIdToCheck,
+          verifyData: verifyRes.data,
+          formSnapshot
+        });
       }
 
-      // 4. Register RSAT
-      const res = await api.registerRSAT({
-        fullName: studentName,
-        mobile: studentMobile,
-        email: studentEmail,
+      if (!silentIfUnpaid) {
+        setLoading(false);
+        setPaymentError(
+          verifyRes?.message ||
+            'Payment abhi Cashfree par confirm nahi hui hai. QR scan karke payment complete karein, phir Verify dabayein.'
+        );
+      }
+      return false;
+    } catch (err) {
+      if (!silentIfUnpaid) {
+        setLoading(false);
+        setPaymentError(err.message || 'Verification failed. Please retry in a few seconds.');
+      }
+      return false;
+    }
+  };
+
+  const ensureCashfreeOrder = async () => {
+    const studentName = (form.fullName || user?.fullName || 'RSAT Aspirant').trim();
+    const rawMobile = (form.mobile || user?.mobile || '').replace(/\D/g, '');
+    const studentMobile = rawMobile.slice(-10);
+
+    if (!studentMobile || studentMobile.length < 10) {
+      throw new Error('Please enter a valid 10-digit mobile number before making payment.');
+    }
+
+    const studentEmail = (form.email || user?.email || `${studentMobile}@student.rankerspath.in`).trim();
+
+    if (pendingCashfreeOrder?.paymentSessionId && pendingCashfreeOrder?.orderId) {
+      return {
+        ...pendingCashfreeOrder,
+        formSnapshot: { ...form, fullName: studentName, mobile: studentMobile, email: studentEmail }
+      };
+    }
+
+    const orderRes = await api.createCashfreeOrder({
+      amount: rsatFeeAmount,
+      currency: 'INR',
+      studentId: user?.id || null,
+      orderNote: `RSAT 2026-27 Fee - ${studentName}`,
+      customerDetails: {
+        name: studentName,
+        phone: studentMobile,
+        email: studentEmail
+      },
+      purpose: 'RSAT_EXAM_FEE',
+      customerNotes: {
         stream: form.stream,
         targetClass: form.targetClass,
-        schoolName: form.schoolName,
-        preferredCentre: form.preferredCentre,
-        paymentMode: 'CASHFREE',
-        transactionId: verifyRes.data?.cf_payment_id || orderId,
-        orderId: orderId,
-        gateway: 'CASHFREE'
+        centre: form.preferredCentre
+      }
+    });
+
+    const orderData = orderRes.data || orderRes;
+    const paymentSessionId = orderData.paymentSessionId || orderData.payment_session_id;
+    const orderId = orderData.orderId || orderData.order_id;
+    const cfEnv = orderData.environment || 'PROD';
+
+    if (!orderRes.success || !paymentSessionId || !orderId) {
+      throw new Error(orderRes.message || 'Failed to initialize Cashfree payment session.');
+    }
+
+    const created = { orderId, paymentSessionId, environment: cfEnv };
+    setPendingCashfreeOrder(created);
+
+    const formSnapshot = { ...form, fullName: studentName, mobile: studentMobile, email: studentEmail };
+    try {
+      sessionStorage.setItem('rp_pending_cf_flow', 'RSAT');
+      sessionStorage.setItem(
+        'rp_pending_rsat_order',
+        JSON.stringify({ orderId, form: formSnapshot, timestamp: Date.now() })
+      );
+    } catch (_) {}
+
+    return { ...created, formSnapshot };
+  };
+
+  const launchHostedCashfreeModal = async ({ orderId, paymentSessionId, environment, formSnapshot }) => {
+    setQrState('MODAL_ACTIVE');
+    setLoading(true);
+
+    const checkoutResult = await openCashfreeCheckout({
+      paymentSessionId,
+      environment,
+      returnUrl: `${window.location.origin}/?cf_order_id=${orderId}`
+    });
+
+    // Even if user closed the modal right after scanning QR, always verify server-side once
+    if (!checkoutResult || checkoutResult.cancelled || checkoutResult.redirected) {
+      const paidAfterClose = await verifyPendingRsatOrder(orderId, formSnapshot, true);
+      if (!paidAfterClose) {
+        setQrState('IDLE');
+        setLoading(false);
+      }
+      return;
+    }
+
+    if (!checkoutResult.success) {
+      const paidAnyway = await verifyPendingRsatOrder(orderId, formSnapshot, true);
+      if (!paidAnyway) {
+        setQrState('IDLE');
+        throw new Error(checkoutResult.error?.message || 'Cashfree payment was not completed.');
+      }
+      return;
+    }
+
+    // Payment reported succeeded inside Cashfree modal -> confirm with Cashfree PG API
+    const ok = await verifyPendingRsatOrder(orderId, formSnapshot, false);
+    if (!ok) {
+      setQrState('IDLE');
+    }
+  };
+
+  const handleGenerateInlineUpiQr = async () => {
+    setPaymentError('');
+    setPaymentMethod('UPI');
+    setQrState('LOADING');
+    try {
+      const orderInfo = await ensureCashfreeOrder();
+      const { orderId, paymentSessionId, environment, formSnapshot } = orderInfo;
+
+      // Attempt Cashfree official inline UPI QR component first; seamlessly open Cashfree Modal QR if S2S isn't enabled
+      if (qrCleanupRef.current) {
+        qrCleanupRef.current();
+        qrCleanupRef.current = null;
+      }
+
+      // Wait a tick for #rsat-cashfree-upi-qr container to mount cleanly
+      await new Promise((resolve) => setTimeout(resolve, 60));
+
+      setQrState('INLINE_ACTIVE');
+      const { cleanup } = await tryMountCashfreeUpiQr({
+        paymentSessionId,
+        environment,
+        containerSelector: '#rsat-cashfree-upi-qr',
+        size: '190px',
+        returnUrl: `${window.location.origin}/?cf_order_id=${orderId}`,
+        onPaid: async () => {
+          await verifyPendingRsatOrder(orderId, formSnapshot, false);
+        },
+        onFallbackRequired: async () => {
+          // Merchant account uses Cashfree Hosted Modal Checkout for Dynamic UPI QR -> open automatically with zero error
+          try {
+            await launchHostedCashfreeModal({ orderId, paymentSessionId, environment, formSnapshot });
+          } catch (modalErr) {
+            setPaymentError(modalErr.message || 'Could not open Cashfree QR checkout. Please try again.');
+            setQrState('IDLE');
+            setLoading(false);
+          }
+        },
+        onError: (msg) => {
+          setPaymentError(msg || 'Could not load Cashfree QR. Please use Pay Securely below.');
+          setQrState('IDLE');
+        }
       });
 
+      qrCleanupRef.current = cleanup;
+
+      // Start live polling every 3s while inline QR is active
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+      let pollCount = 0;
+      pollIntervalRef.current = setInterval(async () => {
+        pollCount += 1;
+        if (pollCount > 60) {
+          clearInterval(pollIntervalRef.current);
+          pollIntervalRef.current = null;
+          return;
+        }
+        await verifyPendingRsatOrder(orderId, formSnapshot, true);
+      }, 3000);
+    } catch (err) {
+      console.error('QR generation error:', err);
+      setPaymentError(err.message || 'Failed to generate UPI QR. Please try again.');
+      setQrState('IDLE');
       setLoading(false);
+    }
+  };
 
-      if (res.success && res.data) {
-        const rollNumber = res.data.registration?.rollNumber || `RSAT-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-
-        if (studentMobile) {
-          localStorage.setItem(`rp_rsat_paid_${studentMobile}`, rollNumber);
-        }
-
-        setTransactionData({
-          rollNumber: rollNumber,
-          studentName: studentName,
-          feePaid: rsatFeeAmount,
-          transactionId: verifyRes.data?.cf_payment_id || orderId,
-          orderId: orderId,
-          gateway: 'CASHFREE',
-          examId: res.data.examId || 'test-rsat-scholarship'
-        });
-
-        setStep('TIME_SELECT');
-        try {
-          confetti({
-            particleCount: 100,
-            spread: 70,
-            origin: { y: 0.6 }
-          });
-        } catch (e) {
-          // ignore
-        }
-      } else {
-        setPaymentError(res.message || 'Registration recording failed. Please try again.');
-      }
+  const handleProcessCashfreePayment = async () => {
+    setPaymentError('');
+    setLoading(true);
+    try {
+      const orderInfo = await ensureCashfreeOrder();
+      await launchHostedCashfreeModal(orderInfo);
     } catch (err) {
       console.error('Cashfree payment failed:', err);
       setPaymentError(err.message || 'Cashfree payment could not be completed. Please try again.');
       setLoading(false);
+      setQrState('IDLE');
     }
   };
 
@@ -757,10 +994,10 @@ export default function RSATPaymentModal({
                         <input
                           type="tel"
                           required
-                          maxLength="10"
+                          inputMode="numeric"
                           placeholder="98XXXXXXXX"
                           value={form.mobile}
-                          onChange={(e) => setForm({ ...form, mobile: e.target.value.replace(/\D/g, '') })}
+                          onChange={(e) => setForm({ ...form, mobile: e.target.value.replace(/\D/g, '').slice(-10) })}
                           className="w-full px-3.5 py-2.5 rounded-r-xl border border-slate-200 font-mono focus:ring-2 focus:ring-brand-yellow focus:outline-none"
                         />
                       </div>
@@ -883,7 +1120,7 @@ export default function RSATPaymentModal({
 
                   {/* TAB 1: SIGN IN WITH EMAIL & PASSWORD */}
                   {authMode === 'SIGNIN' ? (
-                    <form onSubmit={handleStudentLogin} className="space-y-4">
+                    <form onSubmit={handleStudentLogin} noValidate className="space-y-4">
                       <div className="space-y-3">
                         <div>
                           <label className="block text-xs font-bold text-slate-900 mb-1">
@@ -944,6 +1181,13 @@ export default function RSATPaymentModal({
                       <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600">
                         💡 <strong>Direct Access:</strong> Logging in will restore your previous RSAT candidate profile, fee records, and scheduled test slots.
                       </div>
+
+                      {authError && (
+                        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-center gap-2 font-semibold">
+                          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                          <span>{authError}</span>
+                        </div>
+                      )}
 
                       <div className="pt-2 flex items-center justify-between">
                         <button
@@ -1085,7 +1329,7 @@ export default function RSATPaymentModal({
                       )}
                     </div>
                   ) : (
-                    <form onSubmit={handleStudentSignup} className="space-y-4">
+                    <form onSubmit={handleStudentSignup} noValidate className="space-y-4">
                       {/* 1. Full Name & Mobile */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-semibold text-slate-700">
                         <div>
@@ -1095,7 +1339,10 @@ export default function RSATPaymentModal({
                             required
                             placeholder="e.g. Rahul Sharma"
                             value={form.fullName}
-                            onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                            onChange={(e) => {
+                              setAuthError('');
+                              setForm({ ...form, fullName: e.target.value });
+                            }}
                             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-brand-yellow focus:outline-none"
                           />
                         </div>
@@ -1109,10 +1356,13 @@ export default function RSATPaymentModal({
                             <input
                               type="tel"
                               required
-                              maxLength="10"
+                              inputMode="numeric"
                               placeholder="98XXXXXXXX"
                               value={form.mobile}
-                              onChange={(e) => setForm({ ...form, mobile: e.target.value.replace(/\D/g, '') })}
+                              onChange={(e) => {
+                                setAuthError('');
+                                setForm({ ...form, mobile: e.target.value.replace(/\D/g, '').slice(-10) });
+                              }}
                               className="w-full px-3.5 py-2.5 rounded-r-xl border border-slate-200 font-mono focus:ring-2 focus:ring-brand-yellow focus:outline-none"
                             />
                           </div>
@@ -1202,6 +1452,31 @@ export default function RSATPaymentModal({
                         🔒 Creating an account saves your candidate record directly for the Director &amp; Admin report funnel, and unlocks the ₹{rsatFeeAmount} Cashfree fee payment.
                       </div>
 
+                      {authError && (
+                        <div
+                          role="alert"
+                          className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl space-y-2 font-semibold"
+                        >
+                          <div className="flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-rose-600" />
+                            <span>{authError}</span>
+                          </div>
+                          {authError.toLowerCase().includes('already exists') && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAuthMode('SIGNIN');
+                                setAuthError('');
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-brand-navy text-brand-yellow text-[11px] font-bold hover:opacity-90 transition cursor-pointer"
+                            >
+                              <LogIn className="w-3 h-3" />
+                              <span>Log In with {authEmail} Instead</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+
                       <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
                         <button
                           type="button"
@@ -1241,6 +1516,12 @@ export default function RSATPaymentModal({
           {/* ========================================================= */}
           {step === 'PAYMENT' && (
             <div className="space-y-4 animate-in fade-in">
+              {rsatSuccessMsg && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" aria-hidden="true" />
+                  <span>{rsatSuccessMsg}</span>
+                </div>
+              )}
 
               {/* Order Summary Ticket */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
@@ -1339,39 +1620,114 @@ export default function RSATPaymentModal({
                 {/* Method Details Panel */}
                 <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
                   {paymentMethod === 'UPI' && (
-                    <>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-800">Choose Preferred UPI App</span>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-xs font-bold text-slate-800">
+                          Instant UPI QR &amp; App Pay
+                        </span>
                         <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                          Instant Verification
+                          Direct to Cashfree Merchant Account
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
-                        {['Google Pay', 'PhonePe', 'Paytm', 'BHIM / Any UPI'].map((app) => {
-                          const selected = selectedUpiApp === app;
-                          return (
+                      {/* Official Cashfree Live Dynamic UPI QR Section */}
+                      <div className="rounded-2xl border-2 border-dashed border-emerald-300 bg-gradient-to-br from-emerald-50/60 via-white to-slate-50 p-4 flex flex-col sm:flex-row items-center gap-4">
+                        <div className="w-[156px] min-h-[156px] rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col items-center justify-center p-2.5 flex-shrink-0 overflow-hidden">
+                          <div
+                            id="rsat-cashfree-upi-qr"
+                            className={qrState === 'INLINE_ACTIVE' ? 'flex items-center justify-center' : 'hidden'}
+                          />
+                          {qrState !== 'INLINE_ACTIVE' && (
+                            <div className="flex flex-col items-center text-center gap-2">
+                              <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
+                                <QrCode className="w-9 h-9" aria-hidden="true" />
+                              </div>
+                              <div>
+                                <p className="text-[11px] font-black text-slate-900">
+                                  ₹{rsatFeeAmount} Dynamic QR
+                                </p>
+                                <p className="text-[10px] font-semibold text-slate-500">
+                                  Cashfree Verified UPI
+                                </p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex-1 text-center sm:text-left space-y-2.5 min-w-0">
+                          <div>
+                            <h5 className="text-xs sm:text-sm font-black text-slate-900">
+                              Scan &amp; Pay via GPay, PhonePe, Paytm or BHIM
+                            </h5>
+                            <p className="text-[11px] text-slate-600 leading-relaxed mt-0.5">
+                              {qrState === 'INLINE_ACTIVE'
+                                ? 'QR Code active! Scan from any UPI app to complete ₹' + rsatFeeAmount + ' payment — portal unlocks automatically.'
+                                : 'Click below to generate your verified ₹' + rsatFeeAmount + ' Dynamic Cashfree UPI QR Code (auto-verifies in real time).'}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                             <button
-                              key={app}
                               type="button"
-                              onClick={() => setSelectedUpiApp(app)}
-                              className={`px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition cursor-pointer ${
-                                selected
-                                  ? 'border-brand-navy bg-slate-50 text-brand-navy ring-1 ring-brand-navy/20'
-                                  : 'border-slate-200 text-slate-700 hover:border-slate-300'
-                              }`}
+                              disabled={loading || qrState === 'LOADING'}
+                              onClick={handleGenerateInlineUpiQr}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-navy hover:bg-brand-navyLight text-brand-yellow text-xs font-extrabold shadow-sm transition cursor-pointer disabled:opacity-50"
                             >
-                              <span>{app}</span>
-                              {selected && <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />}
+                              {qrState === 'LOADING' ? (
+                                <>
+                                  <span className="w-3.5 h-3.5 border-2 border-brand-yellow border-t-transparent rounded-full animate-spin" />
+                                  <span>Generating Live QR...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{qrState === 'INLINE_ACTIVE' ? 'Refresh / Open QR Popup' : 'Show Live UPI QR Code'}</span>
+                                </>
+                              )}
                             </button>
-                          );
-                        })}
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                            {['Google Pay', 'PhonePe', 'Paytm', 'BHIM UPI'].map((app) => (
+                              <button
+                                key={app}
+                                type="button"
+                                onClick={() => setSelectedUpiApp(app)}
+                                className={`px-2 py-1 rounded-lg border text-[10px] font-bold transition cursor-pointer ${
+                                  selectedUpiApp === app
+                                    ? 'border-brand-navy bg-brand-navy/5 text-brand-navy'
+                                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                                }`}
+                              >
+                                {app}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       </div>
 
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
-                        A verified live Dynamic UPI QR &amp; instant 1-tap app prompt will launch securely in Cashfree Checkout.
-                      </p>
-                    </>
+                      {pendingCashfreeOrder?.orderId && (
+                        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3 flex-wrap">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-amber-900">
+                              Order Active: <span className="font-mono">{pendingCashfreeOrder.orderId}</span>
+                            </p>
+                            <p className="text-[10px] text-amber-800">
+                              Already scanned &amp; paid? Click Verify to unlock your RSAT CBT immediately.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={loading}
+                            onClick={() => verifyPendingRsatOrder(pendingCashfreeOrder.orderId, form, false)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                          >
+                            <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                            <span>Verify Payment</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {paymentMethod === 'CARD' && (
@@ -1727,6 +2083,19 @@ export default function RSATPaymentModal({
                     <span className="font-bold text-slate-500">Amount Paid:</span>
                     <span className="font-black text-emerald-600 text-sm">₹{transactionData.feePaid || rsatFeeAmount} (Success)</span>
                   </div>
+                  {transactionData.qrCodeDataUrl && (
+                    <div className="pt-3 mt-2 border-t border-slate-200 flex items-center gap-3">
+                      <img
+                        src={transactionData.qrCodeDataUrl}
+                        alt="RSAT Digital Pass QR"
+                        className="w-16 h-16 rounded-lg border border-slate-300 bg-white p-1 flex-shrink-0"
+                      />
+                      <div>
+                        <p className="font-black text-slate-800 text-[11px]">Digital RSAT Pass QR Verified</p>
+                        <p className="text-[10px] text-slate-500">Linked to Roll No. {transactionData.rollNumber}</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

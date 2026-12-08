@@ -86,13 +86,22 @@ export const api = {
   },
 
   async studentEmailSignup(payload) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
     try {
       const res = await fetch(`${API_BASE_URL}/auth/student-email-signup`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: controller?.signal
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data = null;
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch (_) {
+        return { success: false, message: `Server returned invalid response (HTTP ${res.status})` };
+      }
       if (data.success && data.data?.token) {
         if (payload.originExam === 'RSAT') {
           localStorage.setItem('rp_rsat_token', data.data.token);
@@ -107,19 +116,33 @@ export const api = {
       }
       return data;
     } catch (err) {
-      console.warn('API error during student email signup:', err.message);
-      return { success: false, message: err.message || 'Connection error. Please try again.' };
+      const msg = err?.name === 'AbortError'
+        ? 'Backend server response timed out. Please ensure backend server is running and try again.'
+        : (err.message || 'Connection error. Please try again.');
+      console.warn('API error during student email signup:', msg);
+      return { success: false, message: msg };
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
   },
 
   async studentEmailLogin(payload) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
     try {
       const res = await fetch(`${API_BASE_URL}/auth/student-email-login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: controller?.signal
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data = null;
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch (_) {
+        return { success: false, message: `Server returned invalid response (HTTP ${res.status})` };
+      }
       if (data.success && data.data?.token) {
         if (payload.originExam === 'RSAT') {
           localStorage.setItem('rp_rsat_token', data.data.token);
@@ -134,8 +157,13 @@ export const api = {
       }
       return data;
     } catch (err) {
-      console.warn('API error during student email login:', err.message);
-      return { success: false, message: err.message || 'Connection error. Please try again.' };
+      const msg = err?.name === 'AbortError'
+        ? 'Backend server response timed out. Please ensure backend server is running and try again.'
+        : (err.message || 'Connection error. Please try again.');
+      console.warn('API error during student email login:', msg);
+      return { success: false, message: msg };
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
   },
 

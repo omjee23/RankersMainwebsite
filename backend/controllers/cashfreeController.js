@@ -87,6 +87,7 @@ async function verifyPayment(req, res, next) {
       cf_payment_id: verification.cf_payment_id,
       payment_method: verification.payment_method,
       receipt_number: verification.receipt_number,
+      order_amount: verification.order_amount,
       payment: verification.payment
     });
   } catch (err) {

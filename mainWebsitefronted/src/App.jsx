@@ -238,7 +238,14 @@ export default function App() {
       }
       const cfOrderId = params.get('cf_order_id') || params.get('order_id');
       if (cfOrderId) {
-        setIsCashfreePortalOpen(true);
+        const pendingFlow = sessionStorage.getItem('rp_pending_cf_flow');
+        if (pendingFlow === 'RSAT') {
+          setIsRsatPaymentOpen(true);
+        } else if (pendingFlow === 'RANKEX') {
+          setIsRankXOpen(true);
+        } else {
+          setIsCashfreePortalOpen(true);
+        }
       }
     } catch (e) {}
   }, []);

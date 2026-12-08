@@ -16,14 +16,23 @@ function compressionMiddleware(req, res, next) {
 
   // Intercept res.json
   res.json = function (body) {
-    const jsonString = JSON.stringify(body);
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    return res.send(jsonString);
+    try {
+      const jsonString = JSON.stringify(body);
+      if (!res.headersSent) {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      }
+      return res.send(jsonString);
+    } catch (err) {
+      return originalJson.call(this, body);
+    }
   };
 
   // Intercept res.send
   res.send = function (data) {
-    if (!data) {
+    if (!data || res.headersSent) {
+      return originalSend.call(this, data);
+    }
+    if (!Buffer.isBuffer(data) && typeof data !== 'string') {
       return originalSend.call(this, data);
     }
 
@@ -36,6 +45,7 @@ function compressionMiddleware(req, res, next) {
 
     if (acceptEncoding.includes('gzip')) {
       zlib.gzip(buffer, (err, compressed) => {
+        if (res.headersSent) return;
         if (err) {
           return originalSend.call(this, data);
         }
@@ -46,6 +56,7 @@ function compressionMiddleware(req, res, next) {
       });
     } else if (acceptEncoding.includes('deflate')) {
       zlib.deflate(buffer, (err, compressed) => {
+        if (res.headersSent) return;
         if (err) {
           return originalSend.call(this, data);
         }

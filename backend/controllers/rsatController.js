@@ -1,5 +1,6 @@
 const { collections } = require('../config/db');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
+const { generateAdmitCardQR } = require('../services/qrCodeService');
 const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('../middlewares/authMiddleware');
 const {
@@ -19,6 +20,14 @@ function getActiveRsatExamId() {
   return activeExam ? activeExam.id : 'test-rsat-scholarship';
 }
 
+function getConfiguredRsatFee() {
+  const cms = collections.cmsContent.findOne({ id: 'site-cms-content' });
+  const configured = cms?.feeConfig?.rsatFee;
+  return configured !== undefined && configured !== null && !Number.isNaN(Number(configured))
+    ? Number(configured)
+    : 100;
+}
+
 /**
  * Register for RSAT Online Scholarship Exam with ₹100 fee
  */
@@ -33,6 +42,8 @@ async function registerRSAT(req, res, next) {
       preferredCentre,
       paymentMode,
       transactionId,
+      orderId,
+      gateway,
       scheduledDate,
       scheduledTimeSlot,
       scheduleMode
@@ -83,7 +94,22 @@ async function registerRSAT(req, res, next) {
     let registration = collections.rsatRegistrations.findOne({ studentId });
     const regCount = collections.rsatRegistrations.countDocuments() + 1;
     const rollNumber = registration ? registration.rollNumber : `RSAT-2026-${String(regCount).padStart(4, '0')}`;
-    const txnId = transactionId || `TXN-RSAT-100-${Math.floor(100000 + Math.random() * 900000)}`;
+    const configuredFee = getConfiguredRsatFee();
+
+    // Check existing Cashfree ledger record so we don't duplicate payments or lose exact amount
+    const existingPayment = (orderId ? (collections.payments.findOne({ orderId }) || collections.payments.findOne({ transactionId: orderId })) : null) ||
+      (transactionId ? (collections.payments.findOne({ cfPaymentId: transactionId }) || collections.payments.findOne({ transactionId })) : null);
+    const actualFeePaid = existingPayment?.amount ? Number(existingPayment.amount) : configuredFee;
+    const txnId = transactionId || `TXN-RSAT-${actualFeePaid}-${Math.floor(100000 + Math.random() * 900000)}`;
+
+    const qrCodeDataUrl = await generateAdmitCardQR({
+      exam: 'RSAT',
+      rollNumber,
+      studentName,
+      mobile: studentMobile,
+      stream: stream || user.targetStream || 'NEET',
+      verified: true
+    });
 
     const registrationData = {
       studentId,
@@ -97,10 +123,13 @@ async function registerRSAT(req, res, next) {
       preferredCentre: preferredCentre || 'Vijay Nagar Main Campus',
       status: 'ACTIVE',
       funnelStatus: scheduledDate ? '3_SCHEDULED_AWAITING_EXAM' : '2_FEE_PAID_PENDING_SCHEDULE',
-      feePaid: 100, // Mandated ₹100 fee
+      feePaid: actualFeePaid,
       paymentStatus: 'PAID',
       paymentMode: paymentMode || 'UPI_GATEWAY',
+      gateway: gateway || existingPayment?.gateway || 'CASHFREE',
+      orderId: orderId || existingPayment?.orderId || null,
       transactionId: txnId,
+      qrCodeDataUrl,
       paidAt: new Date().toISOString(),
       examDurationMinutes: 45,
       scheduledSlot: scheduledDate ? {
@@ -118,27 +147,43 @@ async function registerRSAT(req, res, next) {
       registration = collections.rsatRegistrations.create(registrationData);
     }
 
-    // Record payment ledger entry
-    collections.payments.create({
-      studentId,
-      studentName,
-      mobile: studentMobile,
-      amount: 100,
-      purpose: 'RSAT_SCHOLARSHIP_EXAM_FEE',
-      status: 'SUCCESS',
-      paymentMode: paymentMode || 'UPI',
-      transactionId: txnId,
-      metadata: {
-        rollNumber,
-        stream: registration.stream,
-        targetClass: registration.targetClass
-      },
-      paidAt: new Date().toISOString()
-    });
+    // Link existing Cashfree payment record instead of inserting duplicate ledger entry
+    if (existingPayment) {
+      collections.payments.findByIdAndUpdate(existingPayment.id, {
+        studentId,
+        studentName,
+        mobile: studentMobile,
+        purpose: existingPayment.purpose || 'RSAT_SCHOLARSHIP_EXAM_FEE',
+        metadata: {
+          ...(existingPayment.metadata || {}),
+          rollNumber,
+          stream: registration.stream,
+          targetClass: registration.targetClass
+        }
+      });
+    } else {
+      collections.payments.create({
+        studentId,
+        studentName,
+        mobile: studentMobile,
+        amount: actualFeePaid,
+        purpose: 'RSAT_SCHOLARSHIP_EXAM_FEE',
+        status: 'SUCCESS',
+        paymentMode: paymentMode || 'UPI',
+        transactionId: txnId,
+        orderId: orderId || null,
+        metadata: {
+          rollNumber,
+          stream: registration.stream,
+          targetClass: registration.targetClass
+        },
+        paidAt: new Date().toISOString()
+      });
+    }
 
     return successResponse(
       res,
-      'RSAT Registration & ₹100 payment completed! Exam portal unlocked.',
+      `RSAT Registration & ₹${actualFeePaid} payment completed! Exam portal unlocked.`,
       {
         registration,
         user,

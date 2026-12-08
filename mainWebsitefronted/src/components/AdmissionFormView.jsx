@@ -252,19 +252,23 @@ export default function AdmissionFormView({ onBack, isModal = false }) {
 
     if (!formData.firstName.trim()) {
       setErrorMessage('Please enter First Name.');
+      setActiveMode('online');
       return;
     }
     if (!formData.parentMobile.trim() && !formData.studentMobile.trim()) {
       setErrorMessage('Please enter at least one contact mobile number.');
+      setActiveMode('online');
       return;
     }
     const cleanEmail = (formData.email || '').trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       setErrorMessage('Student Email ID is compulsory. Please enter a valid email address (used for approval notification, login & password reset OTP).');
+      setActiveMode('online');
       return;
     }
     if (!formData.declarationAccepted) {
       setErrorMessage('Please accept the declaration terms to proceed.');
+      setActiveMode('online');
       return;
     }
 
@@ -275,9 +279,11 @@ export default function AdmissionFormView({ onBack, isModal = false }) {
         setSubmitSuccess(res.data);
       } else {
         setErrorMessage(res.message || 'Error submitting application form.');
+        setActiveMode('online');
       }
     } catch (err) {
       setErrorMessage(err.message || 'Network error submitting application.');
+      setActiveMode('online');
     } finally {
       setSubmitting(false);
     }
@@ -402,18 +408,11 @@ export default function AdmissionFormView({ onBack, isModal = false }) {
                 <div className="mt-6 flex flex-col sm:flex-row gap-2.5">
                   <button
                     type="button"
-                    onClick={() => openOfflineSheetAndPrint('print-blank', true)}
+                    onClick={() => openOfflineSheetAndPrint('print-blank', false)}
                     className="flex-1 py-3.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-brand-navy border-2 border-brand-navy font-black text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Download className="w-4 h-4" aria-hidden="true" />
-                    <span>Print / Download Form</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openOfflineSheetAndPrint('print-blank', false)}
-                    className="py-3.5 px-4 rounded-xl bg-slate-200/70 hover:bg-slate-200 text-slate-800 font-bold text-xs transition cursor-pointer"
-                  >
-                    Preview
+                    <span>Open Printable Form</span>
                   </button>
                 </div>
               </div>
@@ -1289,30 +1288,30 @@ export default function AdmissionFormView({ onBack, isModal = false }) {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
               <p className="text-xs text-slate-500 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-                <span>Documents attached: {uploadedDocsCount + (formData.photoUrl ? 1 : 0)} &bull; Printout NOT required to submit</span>
+                <span>Documents attached: {uploadedDocsCount + (formData.photoUrl ? 1 : 0)} &bull; Choose Print or direct Submit below</span>
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => openOfflineSheetAndPrint('fill', false)}
-                  className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-4 py-3.5 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer"
+                  className="bg-white hover:bg-slate-50 text-brand-navy border-2 border-brand-navy px-5 py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Printer className="w-4 h-4 text-slate-600" aria-hidden="true" />
-                  <span>Preview Printable Copy</span>
+                  <Printer className="w-4 h-4 text-brand-navy" aria-hidden="true" />
+                  <span>Print Form</span>
                 </button>
 
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="bg-brand-navy hover:bg-[#081533] text-white px-7 py-3.5 rounded-xl font-black text-sm uppercase tracking-wider shadow-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-7 py-3.5 rounded-xl font-black text-sm uppercase tracking-wider shadow-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? (
-                    <span>Submitting Application...</span>
+                    <span>Submitting to Admin...</span>
                   ) : (
                     <>
-                      <CheckCircle2 className="w-4 h-4 text-brand-yellow" aria-hidden="true" />
-                      <span>Submit Without Print</span>
+                      <Send className="w-4 h-4" aria-hidden="true" />
+                      <span>Submit Form</span>
                     </>
                   )}
                 </button>
@@ -1385,22 +1384,22 @@ export default function AdmissionFormView({ onBack, isModal = false }) {
               <div className="flex flex-col sm:flex-row gap-3">
                 <button
                   type="button"
+                  onClick={() => openOfflineSheetAndPrint('fill', true)}
+                  className="flex-1 py-3 px-4 bg-slate-100 hover:bg-slate-200 text-brand-navy rounded-xl font-black text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-brand-navy" aria-hidden="true" />
+                  <span>Print / Save PDF</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => {
                     setSubmitSuccess(null);
                     onBack();
                   }}
                   className="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-xs transition shadow-md cursor-pointer"
                 >
-                  Done (Continue Without Print)
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openOfflineSheetAndPrint('fill', true)}
-                  className="flex-1 py-3 px-4 bg-slate-100 hover:bg-slate-200 text-brand-navy rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
-                >
-                  <Printer className="w-4 h-4 text-brand-navy" aria-hidden="true" />
-                  <span>Optional: Print / Save PDF</span>
+                  Done &amp; Close
                 </button>
               </div>
             </div>
@@ -1437,30 +1436,32 @@ export default function AdmissionFormView({ onBack, isModal = false }) {
             {!submitSuccess && (
               <button
                 type="button"
-                onClick={() => setActiveMode('online')}
-                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+                disabled={submitting}
+                onClick={handleSubmit}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Fill &amp; Submit Online (No Print)</span>
+                <span>{submitting ? 'Submitting...' : 'Submit Form to Admin'}</span>
+              </button>
+            )}
+
+            {!submitSuccess && (
+              <button
+                type="button"
+                onClick={() => setActiveMode('online')}
+                className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-brand-navy text-xs font-bold rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Edit Form Details</span>
               </button>
             )}
 
             <button
               type="button"
-              onClick={() => openOfflineSheetAndPrint('print-blank', true)}
-              className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer"
-            >
-              <FileText className="w-3.5 h-3.5 text-slate-600" />
-              <span>Print Blank Form</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => openOfflineSheetAndPrint('fill', true)}
+              onClick={() => openOfflineSheetAndPrint(formMode, true)}
               className="px-3.5 py-2 bg-brand-navy hover:bg-[#081533] text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5 text-brand-yellow" />
-              <span>Print / Download PDF</span>
+              <span>Print / Save PDF</span>
             </button>
           </div>
         </div>

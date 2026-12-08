@@ -67,6 +67,19 @@ async function createCashfreeOrder({
   let orderStatus = 'ACTIVE';
 
   const { appId, secretKey, env, apiVersion, baseUrl } = getCashfreeConfig();
+  const isProd = env === 'PROD' || env === 'PRODUCTION';
+  const defaultFrontendBase =
+    process.env.FRONTEND_URL && (!isProd || process.env.FRONTEND_URL.startsWith('https://'))
+      ? process.env.FRONTEND_URL
+      : isProd
+        ? 'https://rankerspath.co.in'
+        : 'http://localhost:5175';
+  const defaultBackendBase =
+    process.env.BACKEND_URL && (!isProd || process.env.BACKEND_URL.startsWith('https://'))
+      ? process.env.BACKEND_URL
+      : isProd
+        ? 'https://rankerspath.co.in'
+        : 'http://localhost:5002';
 
   if (!appId || !secretKey) {
     const err = new Error('Cashfree credentials missing. Please set CASHFREE_APP_ID and CASHFREE_SECRET_KEY in backend/.env');
@@ -95,8 +108,8 @@ async function createCashfreeOrder({
           customer_phone: customerPhone
         },
         order_meta: {
-          return_url: orderMeta.return_url || (process.env.FRONTEND_URL ? `${process.env.FRONTEND_URL}/?cf_order_id=${orderId}` : `http://localhost:5175/?cf_order_id=${orderId}`),
-          notify_url: orderMeta.notify_url || (process.env.BACKEND_URL ? `${process.env.BACKEND_URL}/api/payments/cashfree/webhook` : `http://localhost:5002/api/payments/cashfree/webhook`)
+          return_url: orderMeta.return_url || `${defaultFrontendBase}/?cf_order_id=${orderId}`,
+          notify_url: orderMeta.notify_url || `${defaultBackendBase}/api/payments/cashfree/webhook`
         },
         order_note: orderNote
       })
@@ -183,6 +196,8 @@ async function verifyCashfreeOrder(orderId) {
 
   const { appId, secretKey, baseUrl } = getCashfreeConfig();
 
+  let verifiedOrderAmount = null;
+
   try {
     const response = await fetch(`${baseUrl}/orders/${orderId}`, {
       method: 'GET',
@@ -195,6 +210,9 @@ async function verifyCashfreeOrder(orderId) {
 
     if (response.ok) {
       const orderData = await response.json();
+      if (orderData.order_amount !== undefined && orderData.order_amount !== null) {
+        verifiedOrderAmount = Number(orderData.order_amount);
+      }
       if (orderData.order_status === 'PAID') {
         isPaid = true;
       }
@@ -227,8 +245,10 @@ async function verifyCashfreeOrder(orderId) {
     console.warn('Cashfree status check network notice:', netErr.message);
   }
 
-  // If in test mode or local simulated session, approve payment
-  if (!isPaid && payment && payment.paymentSessionId && payment.paymentSessionId.startsWith('session_cf_')) {
+  // If in test mode or local simulated session, approve payment (never in PROD)
+  const { env } = getCashfreeConfig();
+  const isProdEnv = env === 'PROD' || env === 'PRODUCTION';
+  if (!isPaid && !isProdEnv && payment && payment.paymentSessionId && payment.paymentSessionId.startsWith('session_cf_')) {
     isPaid = true;
     cfPaymentId = `cf_pay_${Date.now()}`;
     paymentMethod = 'UPI (QR Code / GPay)';
@@ -267,7 +287,7 @@ async function verifyCashfreeOrder(orderId) {
       paymentMethod,
       bankReference,
       receiptNumber,
-      amount: 100,
+      amount: verifiedOrderAmount || 100,
       currency: 'INR',
       completedAt: new Date().toISOString()
     });
@@ -280,6 +300,7 @@ async function verifyCashfreeOrder(orderId) {
     cf_payment_id: cfPaymentId,
     payment_method: paymentMethod,
     receipt_number: receiptNumber,
+    order_amount: payment?.amount || verifiedOrderAmount || 100,
     payment
   };
 }

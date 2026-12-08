@@ -365,8 +365,10 @@ async function studentEmailSignup(req, res, next) {
       return errorResponse(res, 'Password must be at least 6 characters', 400);
     }
 
-    // Check if user already exists with this email
-    const existingByEmail = collections.users.findOne({ email: cleanEmail });
+    // Case-insensitive email duplicate check
+    const existingByEmail = collections.users
+      .find()
+      .find((u) => u.email && String(u.email).trim().toLowerCase() === cleanEmail);
     if (existingByEmail) {
       return errorResponse(res, 'An account already exists with this email. Please log in instead.', 409);
     }
