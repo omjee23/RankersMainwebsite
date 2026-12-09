@@ -53,7 +53,7 @@ import {
   ExternalLink,
   PhoneCall
 } from 'lucide-react';
-import { adminApi, MAIN_WEBSITE_URL, PUBLIC_PORTAL_URL } from './services/adminApi';
+import { adminApi, isAdminJwtExpired, MAIN_WEBSITE_URL, PUBLIC_PORTAL_URL } from './services/adminApi';
 import { getClassesForBatch, normalizeClassForBatch } from './utils/batchOptions';
 import { compressImage, resolvePhotoUrl } from './utils/imageCompressor';
 import AdmissionsDesk from './components/AdmissionsDesk';
@@ -379,17 +379,36 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
     }
   };
 
-  // Check persisted admin session
+  // Check persisted admin session & listen for 401 session expiration
   useEffect(() => {
+    const handleExpired = (evt) => {
+      localStorage.removeItem('rp_admin_token');
+      localStorage.removeItem('rp_admin_user');
+      setAdminUser(null);
+      setLoginError(evt?.detail || 'Session expired. Please log in again.');
+    };
+    window.addEventListener('rp:admin-session-expired', handleExpired);
+
     const cached = localStorage.getItem('rp_admin_user');
     const token = localStorage.getItem('rp_admin_token');
     if (cached && token) {
-      try {
-        setAdminUser(JSON.parse(cached));
-      } catch (e) {}
+      if (isAdminJwtExpired(token)) {
+        localStorage.removeItem('rp_admin_token');
+        localStorage.removeItem('rp_admin_user');
+        setLoginError('Session expired. Please log in again.');
+      } else {
+        try {
+          setAdminUser(JSON.parse(cached));
+          adminApi.verifySession();
+        } catch (e) {}
+      }
     } else if (cached && !token) {
       localStorage.removeItem('rp_admin_user');
     }
+
+    return () => {
+      window.removeEventListener('rp:admin-session-expired', handleExpired);
+    };
   }, []);
 
   // Fetch data on login

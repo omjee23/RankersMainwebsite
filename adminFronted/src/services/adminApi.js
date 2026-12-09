@@ -11,6 +11,36 @@ export const PUBLIC_PORTAL_URL =
     ? import.meta.env.VITE_MAIN_WEBSITE_URL
     : 'https://rankerspath.co.in';
 
+export function isAdminJwtExpired(token) {
+  if (!token || token === 'dev-admin-jwt' || token === 'admin-bypass-token') return false;
+  const parts = String(token).split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(atob(base64));
+    if (json && json.exp && Date.now() >= Number(json.exp) * 1000) {
+      return true;
+    }
+    return false;
+  } catch (err) {
+    return false;
+  }
+}
+
+async function parseAdminResponse(res) {
+  const data = await res.json();
+  if (res.status === 401 && typeof window !== 'undefined') {
+    localStorage.removeItem('rp_admin_token');
+    localStorage.removeItem('rp_admin_user');
+    window.dispatchEvent(
+      new CustomEvent('rp:admin-session-expired', {
+        detail: data?.message || 'Session expired. Please log in again.'
+      })
+    );
+  }
+  return data;
+}
+
 function getAdminHeaders() {
   const token = localStorage.getItem('rp_admin_token');
   return {
@@ -20,6 +50,19 @@ function getAdminHeaders() {
 }
 
 export const adminApi = {
+  async verifySession() {
+    try {
+      const token = localStorage.getItem('rp_admin_token');
+      if (!token) return { success: false, status: 401 };
+      const res = await fetch(`${API_BASE_URL}/auth/me`, {
+        headers: getAdminHeaders()
+      });
+      const data = await parseAdminResponse(res);
+      return { ...data, status: res.status };
+    } catch (err) {
+      return { success: true, offline: true };
+    }
+  },
   // Login
   async login(email, password) {
     try {
@@ -93,7 +136,7 @@ export const adminApi = {
       const res = await fetch(`${API_BASE_URL}/admin/stats`, {
         headers: getAdminHeaders()
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return {
         success: true,
@@ -313,7 +356,7 @@ export const adminApi = {
       const res = await fetch(`${API_BASE_URL}/questions${qs}`, {
         headers: getAdminHeaders()
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message, data: [] };
     }
@@ -326,7 +369,7 @@ export const adminApi = {
         headers: getAdminHeaders(),
         body: JSON.stringify({ questions })
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1174,7 +1217,7 @@ export const adminApi = {
       const res = await fetch(`${API_BASE_URL}/rsat/command-center${qs ? `?${qs}` : ''}`, {
         headers: getAdminHeaders()
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1187,7 +1230,7 @@ export const adminApi = {
         headers: getAdminHeaders(),
         body: JSON.stringify(payload)
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1200,7 +1243,7 @@ export const adminApi = {
         headers: getAdminHeaders(),
         body: JSON.stringify(payload)
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1213,7 +1256,7 @@ export const adminApi = {
         headers: getAdminHeaders(),
         body: JSON.stringify({ active })
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1225,7 +1268,7 @@ export const adminApi = {
         method: 'DELETE',
         headers: getAdminHeaders()
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1238,7 +1281,7 @@ export const adminApi = {
         headers: getAdminHeaders(),
         body: JSON.stringify(payload)
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1250,7 +1293,7 @@ export const adminApi = {
         method: 'DELETE',
         headers: getAdminHeaders()
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1265,7 +1308,7 @@ export const adminApi = {
       const res = await fetch(`${API_BASE_URL}/rankx/command-center${qs ? `?${qs}` : ''}`, {
         headers: getAdminHeaders()
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1278,7 +1321,7 @@ export const adminApi = {
         headers: getAdminHeaders(),
         body: JSON.stringify(payload)
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1291,7 +1334,7 @@ export const adminApi = {
         headers: getAdminHeaders(),
         body: JSON.stringify(payload)
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1304,7 +1347,7 @@ export const adminApi = {
         headers: getAdminHeaders(),
         body: JSON.stringify({ active })
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1316,7 +1359,7 @@ export const adminApi = {
         method: 'DELETE',
         headers: getAdminHeaders()
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1329,7 +1372,7 @@ export const adminApi = {
         headers: getAdminHeaders(),
         body: JSON.stringify(payload)
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -1341,7 +1384,7 @@ export const adminApi = {
         method: 'DELETE',
         headers: getAdminHeaders()
       });
-      return await res.json();
+      return await parseAdminResponse(res);
     } catch (err) {
       return { success: false, message: err.message };
     }

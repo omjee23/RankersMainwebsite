@@ -167,7 +167,7 @@ async function staffLogin(req, res, next) {
         role: staff.role
       },
       JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: '30d' }
     );
 
     return successResponse(res, 'Staff login successful', {
@@ -324,6 +324,13 @@ async function studentIdLogin(req, res, next) {
  */
 async function getCurrentUser(req, res, next) {
   try {
+    if (req.user && req.user.id === 'admin-1' && req.user.role === 'admin') {
+      return successResponse(res, 'Profile retrieved', {
+        id: 'admin-1',
+        fullName: req.user.fullName || 'Super Administrator',
+        role: 'admin'
+      });
+    }
     const user = collections.users.findById(req.user.id);
     if (!user) {
       return errorResponse(res, 'User not found', 404);
