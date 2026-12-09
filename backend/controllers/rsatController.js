@@ -10,14 +10,20 @@ const {
   normalizeSource,
   contactsOverlap
 } = require('../utils/enrollmentAttribution');
+const {
+  getCategoryPapers,
+  getActiveLivePaperId,
+  createCategoryPaper,
+  updateCategoryPaper,
+  setPaperLiveStatus,
+  deleteCategoryPaper
+} = require('../services/examPaperService');
 
 /**
- * Get currently active RSAT Exam ID configured by Admin
+ * Get currently active live RSAT Exam ID configured by Admin
  */
 function getActiveRsatExamId() {
-  const activeExam = collections.exams.findOne({ category: 'RSAT', active: true }) ||
-                     collections.exams.findOne({ category: 'RSAT' });
-  return activeExam ? activeExam.id : 'test-rsat-scholarship';
+  return getActiveLivePaperId('RSAT');
 }
 
 function getConfiguredRsatFee() {
@@ -469,22 +475,8 @@ async function getRSATCommandCenterData(req, res, next) {
       };
     });
 
-    // 4. RSAT Papers (Active and Past)
-    const rsatPapers = allExams.filter(e =>
-      e.category === 'RSAT' || (e.id && e.id.toLowerCase().includes('rsat'))
-    ).map(p => ({
-      id: p.id,
-      title: p.title,
-      examType: p.examType || 'RSAT',
-      stream: p.stream || 'ALL',
-      durationMinutes: p.durationMinutes || 45,
-      totalMarks: p.totalMarks || 120,
-      totalQuestions: p.totalQuestions || 30,
-      subjects: p.subjects || ['Physics', 'Chemistry', 'Mathematics', 'Biology'],
-      active: p.active !== false,
-      scheduledDate: p.scheduledDate || 'Live 24x7',
-      createdAt: p.createdAt || '2026-09-01T00:00:00Z'
-    }));
+    // 4. RSAT Papers (Live & Draft with uploaded question counts)
+    const rsatPapers = getCategoryPapers('RSAT');
 
     // 5. Enrolled students attributed to RSAT (includes RSAT & BOTH)
     const enrolledFromAdm = allAdmissions
@@ -563,100 +555,72 @@ async function getRSATCommandCenterData(req, res, next) {
  */
 async function createRSATPaper(req, res, next) {
   try {
-    const {
-      title,
-      stream = 'ALL',
-      targetClass = 'Class 11',
-      durationMinutes = 45,
-      totalMarks = 120,
-      totalQuestions = 30,
-      subjects = ['Physics', 'Chemistry', 'Mathematics', 'Biology'],
-      makeActive = true
-    } = req.body;
-
-    if (!title) {
+    const { title } = req.body || {};
+    if (!title || !String(title).trim()) {
       return errorResponse(res, 'Paper title is required', 400);
     }
 
-    const paperId = `test-rsat-${Date.now()}`;
-
-    // If making active, deactivate other RSAT papers
-    if (makeActive) {
-      const allExams = collections.exams.find({ category: 'RSAT' });
-      allExams.forEach(e => {
-        collections.exams.findByIdAndUpdate(e.id, { active: false });
-      });
-    }
-
-    const newPaper = collections.exams.create({
-      id: paperId,
-      category: 'RSAT',
-      title: title.trim(),
-      examType: 'RSAT',
-      stream: String(stream).toUpperCase(),
-      subject: 'FULL_MOCK',
-      targetBatch: targetClass,
-      durationMinutes: Number(durationMinutes) || 45,
-      totalMarks: Number(totalMarks) || 120,
-      totalQuestions: Number(totalQuestions) || 30,
-      maxAttemptsAllowed: 30,
-      subjects: Array.isArray(subjects) ? subjects : ['Physics', 'Chemistry', 'Mathematics', 'Biology'],
-      sectionsConfig: {
-        General: {
-          mandatory: true,
-          marksPerCorrect: 4,
-          negativeMarks: -1,
-          type: 'MCQ'
-        }
-      },
-      description: `Official RSAT scholarship aptitude test for ${targetClass} students.`,
-      active: !!makeActive,
-      isPublishedToStudents: true,
-      scheduledDate: 'Live 24x7',
-      patternType: 'SCHOLARSHIP_RSAT',
-      createdAt: new Date().toISOString()
+    const newPaper = createCategoryPaper('RSAT', {
+      ...(req.body || {}),
+      makeActive: Boolean(req.body?.makeActive)
     });
 
-    // Clone base RSAT questions to new paper so candidates can immediately attempt it
-    const baseQuestions = collections.questions.find({ testId: 'test-rsat-scholarship' });
-    if (baseQuestions && baseQuestions.length > 0) {
-      baseQuestions.forEach((q, idx) => {
-        collections.questions.create({
-          ...q,
-          id: `q-rsat-${paperId}-${idx + 1}`,
-          testId: paperId,
-          examType: 'RSAT'
-        });
-      });
-    }
-
-    return successResponse(res, 'New RSAT Exam Paper created successfully', newPaper, 201);
+    return successResponse(res, 'New RSAT Exam Paper created! Upload your CBT questions now.', newPaper, 201);
   } catch (err) {
     next(err);
   }
 }
 
 /**
- * Set Active RSAT Paper for Students (Admin)
+ * Edit / Update RSAT Exam Paper Metadata (Admin)
+ * Endpoint: PUT /api/rsat/paper/:id
+ */
+async function updateRSATPaper(req, res, next) {
+  try {
+    const updated = updateCategoryPaper(req.params.id, req.body || {});
+    if (!updated) {
+      return errorResponse(res, 'RSAT paper not found', 404);
+    }
+    return successResponse(res, 'RSAT paper updated successfully', updated);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Set RSAT Paper Live or Draft (Admin)
  * Endpoint: PUT /api/rsat/set-active-paper/:id
  */
 async function setActiveRSATPaper(req, res, next) {
   try {
-    const { id } = req.params;
-    const targetPaper = collections.exams.findById(id);
+    const makeLive = req.body?.active !== undefined ? Boolean(req.body.active) : true;
+    const result = setPaperLiveStatus('RSAT', req.params.id, makeLive);
+    if (result.error) {
+      return errorResponse(res, result.error, result.status || 400);
+    }
+    return successResponse(
+      res,
+      makeLive
+        ? `RSAT Paper "${result.paper.title}" is now LIVE on the student portal!`
+        : `RSAT Paper "${result.paper.title}" moved to Draft (hidden from students).`,
+      result.paper
+    );
+  } catch (err) {
+    next(err);
+  }
+}
 
-    if (!targetPaper) {
+/**
+ * Delete RSAT Exam Paper & its questions (Admin)
+ * Endpoint: DELETE /api/rsat/paper/:id
+ */
+async function deleteRSATPaper(req, res, next) {
+  try {
+    const removed = deleteCategoryPaper(req.params.id);
+    if (!removed) {
       return errorResponse(res, 'RSAT paper not found', 404);
     }
-
-    // Deactivate all other RSAT papers
-    const allExams = collections.exams.find({ category: 'RSAT' });
-    allExams.forEach(e => {
-      collections.exams.findByIdAndUpdate(e.id, { active: e.id === id });
-    });
-
-    const updated = collections.exams.findByIdAndUpdate(id, { active: true });
-    return successResponse(res, `RSAT Paper "${updated.title}" is now active for all student tests!`, updated);
+    return successResponse(res, 'RSAT paper and its questions deleted', { id: req.params.id });
   } catch (err) {
     next(err);
   }
@@ -768,7 +732,9 @@ module.exports = {
   getRsatNotifications,
   getRSATCommandCenterData,
   createRSATPaper,
+  updateRSATPaper,
   setActiveRSATPaper,
+  deleteRSATPaper,
   updateRSATCandidate,
   deleteRSATCandidate
 };

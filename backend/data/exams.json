@@ -40,7 +40,7 @@
       "shareToken": "dir-tok-test-rsat-scholarship-mvfj3jjv"
     },
     "resultPublishedToStudents": true,
-    "updatedAt": "2026-10-29T04:44:03.062Z"
+    "updatedAt": "2026-12-09T02:38:53.088Z"
   },
   {
     "id": "test-rankex-2027-class11",
@@ -669,7 +669,7 @@
   {
     "id": "test-rsat-1793249043062",
     "createdAt": "2026-10-29T04:44:03.063Z",
-    "updatedAt": "2026-10-29T04:44:03.063Z",
+    "updatedAt": "2026-12-09T02:38:53.088Z",
     "category": "RSAT",
     "title": "RSAT 2026-27 Grand Scholarship Test",
     "examType": "RSAT",
@@ -695,9 +695,117 @@
       }
     },
     "description": "Official RSAT scholarship aptitude test for Class 11 students.",
-    "active": true,
+    "active": false,
     "isPublishedToStudents": true,
     "scheduledDate": "Live 24x7",
+    "patternType": "SCHOLARSHIP_RSAT"
+  },
+  {
+    "id": "test-rsat-1796766704078",
+    "createdAt": "2026-12-08T21:51:44.078Z",
+    "updatedAt": "2026-12-09T02:38:53.088Z",
+    "category": "RSAT",
+    "title": "RSAT Test Upload Pattern 2027",
+    "examType": "RSAT",
+    "stream": "ALL",
+    "subject": "FULL_MOCK",
+    "targetBatch": "Class 11",
+    "targetClass": "Class 11",
+    "durationMinutes": 45,
+    "totalMarks": 120,
+    "totalQuestions": 30,
+    "maxAttemptsAllowed": 30,
+    "subjects": [
+      "Physics",
+      "Chemistry",
+      "Mathematics",
+      "Biology"
+    ],
+    "sectionsConfig": {
+      "General": {
+        "mandatory": true,
+        "marksPerCorrect": 4,
+        "negativeMarks": -1,
+        "type": "MCQ"
+      }
+    },
+    "description": "Official RSAT scholarship aptitude test for Class 11 students.",
+    "active": false,
+    "isPublishedToStudents": false,
+    "customQuestionsOnly": true,
+    "scheduledDate": "Draft",
+    "patternType": "SCHOLARSHIP_RSAT"
+  },
+  {
+    "id": "test-rankex-1796766988188",
+    "createdAt": "2026-12-08T21:56:28.188Z",
+    "updatedAt": "2026-12-08T21:56:28.188Z",
+    "category": "RANKEX",
+    "title": "dhsjkjh",
+    "examType": "RANKEX",
+    "stream": "ALL",
+    "subject": "FULL_MOCK",
+    "targetBatch": "Class 11",
+    "targetClass": "Class 11",
+    "durationMinutes": 60,
+    "totalMarks": 160,
+    "totalQuestions": 40,
+    "maxAttemptsAllowed": 40,
+    "subjects": [
+      "Physics",
+      "Chemistry",
+      "Mathematics",
+      "Mental Ability"
+    ],
+    "sectionsConfig": {
+      "General": {
+        "mandatory": true,
+        "marksPerCorrect": 4,
+        "negativeMarks": -1,
+        "type": "MCQ"
+      }
+    },
+    "description": "Official RANKEX Talent Search & Scholarship Examination for Class 11 students.",
+    "active": false,
+    "isPublishedToStudents": false,
+    "customQuestionsOnly": true,
+    "scheduledDate": "Draft",
+    "patternType": "SCHOLARSHIP_RANKEX"
+  },
+  {
+    "id": "test-rsat-1796782197238",
+    "createdAt": "2026-12-09T02:09:57.239Z",
+    "updatedAt": "2026-12-09T02:38:56.982Z",
+    "category": "RSAT",
+    "title": "test1",
+    "examType": "RSAT",
+    "stream": "ALL",
+    "subject": "FULL_MOCK",
+    "targetBatch": "Class 11",
+    "targetClass": "Class 11",
+    "durationMinutes": 45,
+    "totalMarks": 120,
+    "totalQuestions": 10,
+    "maxAttemptsAllowed": 10,
+    "subjects": [
+      "Physics",
+      "Chemistry",
+      "Mathematics",
+      "Biology"
+    ],
+    "sectionsConfig": {
+      "General": {
+        "mandatory": true,
+        "marksPerCorrect": 12,
+        "negativeMarks": -1,
+        "type": "MCQ"
+      }
+    },
+    "description": "Official RSAT scholarship aptitude test for Class 11 students.",
+    "active": false,
+    "isPublishedToStudents": false,
+    "customQuestionsOnly": true,
+    "scheduledDate": "Draft",
     "patternType": "SCHOLARSHIP_RSAT"
   }
 ]

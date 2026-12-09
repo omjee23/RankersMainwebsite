@@ -60,15 +60,16 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
         category: queryCategory,
         stream: queryCategory === 'STUDENT_TEST_SERIES' ? studentStream : 'ALL'
       }).then(res => {
-        if (res.data && res.data.length > 0) {
-          setAvailableTests(res.data);
-          if (initialTestId && res.data.some(t => t.id === initialTestId)) {
+        const list = Array.isArray(res?.data) ? res.data : [];
+        setAvailableTests(list);
+        if (list.length > 0) {
+          if (initialTestId && list.some(t => t.id === initialTestId)) {
             setSelectedTestId(initialTestId);
-          } else if (initialTestId) {
-            setSelectedTestId(initialTestId);
-          } else if (res.data[0]) {
-            setSelectedTestId(res.data[0].id);
+          } else {
+            setSelectedTestId(list[0].id);
           }
+        } else {
+          setSelectedTestId(null);
         }
       });
     } else {
@@ -97,6 +98,10 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
 
   // Start Exam Session
   const handleStartExam = async () => {
+    if (!selectedTestId || availableTests.length === 0) {
+      setExamError('No live exam paper is currently published by Admin. Please check back when an exam goes Live.');
+      return;
+    }
     setExamError('');
     setLoading(true);
     const res = await api.startExam({ testId: selectedTestId });
@@ -623,8 +628,10 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
                     <span>Single Correct (+3/-1), Multi-Correct (+4 full, partial marks, -2 incorrect), Numerical (+3/0).</span>
                   ) : currentTestMeta.examType === 'JEE_MAIN' ? (
                     <span>Section A: 20 MCQs (+4/-1). Section B: 10 Numerical with Virtual Keypad (Attempt any 5, +4/-1).</span>
-                  ) : currentTestMeta.examType === 'RANKEX' ? (
-                    <span>40 Questions across Physics (10), Chemistry (10), Mathematics (10), Mental Ability (10). Correct: +4, Incorrect: -1.</span>
+                  ) : currentTestMeta.examType === 'RANKEX' || currentTestMeta.examType === 'RSAT' ? (
+                    <span>
+                      {currentTestMeta.totalQuestions || 30} Questions &bull; Maximum {currentTestMeta.totalMarks || 120} Marks. Answer key is verified on server after submission.
+                    </span>
                   ) : (
                     <span>Section A: 35 MCQs (+4/-1). Section B: 15 MCQs (Attempt any 10, +4/-1).</span>
                   )}
@@ -643,6 +650,11 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
             </div>
 
             <div className="text-center pt-2 space-y-3">
+              {availableTests.length === 0 && (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 max-w-md mx-auto">
+                  No live exam paper is currently published for this category. Admin will set a paper Live soon.
+                </div>
+              )}
               {examError && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 max-w-md mx-auto">
                   {examError}
@@ -650,8 +662,8 @@ export default function CbtExamModal({ isOpen, onClose, user, initialTestId = nu
               )}
               <button
                 onClick={handleStartExam}
-                disabled={loading}
-                className="px-8 py-3.5 bg-brand-yellow hover:bg-[#e6a500] text-brand-navy rounded-2xl font-black text-sm uppercase tracking-wider shadow-xl transition transform hover:scale-105 active:scale-95 flex items-center gap-2 mx-auto"
+                disabled={loading || availableTests.length === 0}
+                className="px-8 py-3.5 bg-brand-yellow hover:bg-[#e6a500] text-brand-navy rounded-2xl font-black text-sm uppercase tracking-wider shadow-xl transition transform hover:scale-105 active:scale-95 flex items-center gap-2 mx-auto disabled:opacity-50"
               >
                 <Sparkles className="w-4 h-4 text-brand-navy" />
                 <span>{loading ? 'Preparing Exam Hall...' : 'Enter CBT Examination Hall'}</span>

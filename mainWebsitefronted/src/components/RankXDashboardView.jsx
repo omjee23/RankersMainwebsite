@@ -74,10 +74,13 @@ export default function RankXDashboardView({
     }).catch(() => {});
 
     api.getAvailableExams({ category: 'RANKEX' }).then(res => {
-      if (res?.data && res.data.length > 0) {
+      if (Array.isArray(res?.data) && res.data.length > 0) {
         const active = res.data.find((e) => e.active) || res.data[0];
         setActiveExamMeta(active);
-        if (active?.id) setActiveExamId(active.id);
+        setActiveExamId(active?.id || null);
+      } else {
+        setActiveExamMeta(null);
+        setActiveExamId(null);
       }
     }).catch(() => {});
 
@@ -196,14 +199,18 @@ export default function RankXDashboardView({
     }
   };
 
-  // Launch Exam with Payment Gatekeeper Check
+  // Launch Exam with Payment Gatekeeper & Live Paper Check
   const handleAttemptExamClick = () => {
     if (!isPaid) {
       setPaymentWarningModalOpen(true);
       return;
     }
+    if (!activeExamId) {
+      alert('Abhi koi RANKEX paper Live nahi hai. Jab Admin Live karega tab exam start hoga.');
+      return;
+    }
     if (onLaunchExam) {
-      onLaunchExam(activeExamId || 'test-rankex-2027-class11');
+      onLaunchExam(activeExamId);
     }
   };
 

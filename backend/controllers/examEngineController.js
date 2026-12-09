@@ -41,9 +41,9 @@ async function getAvailableExams(req, res, next) {
         if (exam.subject.toUpperCase() !== subject.toUpperCase()) return false;
       }
 
-      // 5. Director Approval & Publication Filter
+      // 5. Draft / Publication Filter (RSAT & RANKEX hidden from student portal unless Live)
+      if (exam.isPublishedToStudents === false || exam.active !== true) return false;
       if (exam.category === 'STUDENT_TEST_SERIES') {
-        if (exam.isPublishedToStudents === false) return false;
         if (exam.directorApproval && exam.directorApproval.status !== 'APPROVED') return false;
       }
 
@@ -97,18 +97,21 @@ async function startExam(req, res, next) {
     // 1. Locate test definition
     let testDef = collections.exams.findById(testId);
     if (!testDef && examType) {
-      testDef = collections.exams.findOne({ examType });
+      testDef = collections.exams.find({ examType }).find((e) => e.active === true && e.isPublishedToStudents !== false) ||
+                collections.exams.findOne({ examType });
     }
     if (!testDef) {
-      testDef = collections.exams.findOne() || {
-        id: 'test-default',
-        title: 'Rankers Path All-India CBT Mock Exam',
-        examType: 'NEET',
-        stream: 'NEET',
-        durationMinutes: 180,
-        totalMarks: 720,
-        subjects: ['Physics', 'Chemistry', 'Botany', 'Zoology']
-      };
+      return errorResponse(res, 'No active live exam paper found on student portal.', 404);
+    }
+
+    const roleLower = String(req.user?.role || '').trim().toLowerCase();
+    const isStaffUser = ['admin', 'superadmin', 'faculty', 'teacher', 'staff'].includes(roleLower);
+    if (!isStaffUser && (testDef.active !== true || testDef.isPublishedToStudents === false)) {
+      return errorResponse(
+        res,
+        'This exam paper is not live on the student portal yet. Please check back when published.',
+        403
+      );
     }
 
     // 1b. Strictly gate RANKEX CBT tests on verified fee payment (non-staff students only)
@@ -157,9 +160,9 @@ async function startExam(req, res, next) {
       }
     }
 
-    // 2. Fetch questions belonging to this test or matching examType (+ subject if single-subject)
+    // 2. Fetch questions belonging cleanly to this exam paper
     let testQuestions = collections.questions.find({ testId: testDef.id });
-    if (testQuestions.length === 0) {
+    if (testQuestions.length === 0 && !testDef.customQuestionsOnly && testDef.category !== 'RSAT' && testDef.category !== 'RANKEX') {
       let byType = collections.questions.find({ examType: testDef.examType });
       if (testDef.subject && testDef.subject !== 'FULL_MOCK' && testDef.subject !== 'ALL') {
         const subMatch = byType.filter(q => q.subject && q.subject.toLowerCase() === testDef.subject.toLowerCase());
@@ -168,8 +171,28 @@ async function startExam(req, res, next) {
       testQuestions = byType;
     }
     if (testQuestions.length === 0) {
-      testQuestions = collections.questions.find();
+      return errorResponse(res, 'Questions for this exam paper have not been uploaded yet by Admin.', 400);
     }
+    // Enforce paper stream subject rules: IIT-JEE -> PCM, NEET -> PCB
+    const streamKey = String(testDef.stream || '').trim().toUpperCase();
+    const expectedSubjects = streamKey.includes('JEE')
+      ? ['Physics', 'Chemistry', 'Mathematics']
+      : streamKey.includes('NEET')
+        ? ['Physics', 'Chemistry', 'Biology']
+        : streamKey.includes('FOUNDATION')
+          ? ['Physics', 'Chemistry', 'Mathematics', 'Biology']
+          : null;
+
+    if (expectedSubjects && testQuestions.some((q) => expectedSubjects.includes(q.subject))) {
+      testQuestions = testQuestions.filter((q) => expectedSubjects.includes(q.subject));
+    }
+
+    testQuestions.sort((a, b) => {
+      if (a.questionNumber !== undefined && b.questionNumber !== undefined) {
+        return Number(a.questionNumber) - Number(b.questionNumber);
+      }
+      return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+    });
 
     // 3. Check for existing active submission
     let activeSubmission = collections.examSubmissions.findOne({
@@ -228,7 +251,7 @@ async function startExam(req, res, next) {
         stream: testDef.stream,
         durationMinutes: testDef.durationMinutes,
         totalMarks: testDef.totalMarks,
-        subjects: testDef.subjects || ['Physics', 'Chemistry', 'Mathematics'],
+        subjects: expectedSubjects || testDef.subjects || ['Physics', 'Chemistry', 'Mathematics'],
         sectionsConfig: testDef.sectionsConfig || {}
       },
       startedAt: activeSubmission.startedAt,
@@ -343,7 +366,7 @@ async function submitExam(req, res, next) {
     };
 
     let allQuestions = collections.questions.find({ testId: submission.testId });
-    if (allQuestions.length === 0) {
+    if (allQuestions.length === 0 && !testDef.customQuestionsOnly && testDef.category !== 'RSAT' && testDef.category !== 'RANKEX') {
       let byType = collections.questions.find({ examType: testDef.examType });
       if (testDef.subject && testDef.subject !== 'FULL_MOCK' && testDef.subject !== 'ALL') {
         const subMatch = byType.filter(q => q.subject && q.subject.toLowerCase() === testDef.subject.toLowerCase());
@@ -351,9 +374,18 @@ async function submitExam(req, res, next) {
       }
       allQuestions = byType;
     }
-    if (allQuestions.length === 0) {
-      allQuestions = collections.questions.find();
-    }
+    allQuestions.sort((a, b) => {
+      if (a.questionNumber !== undefined && b.questionNumber !== undefined) {
+        return Number(a.questionNumber) - Number(b.questionNumber);
+      }
+      return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+    });
+
+    const configuredMarksPerCorrect = testDef.sectionsConfig?.General?.marksPerCorrect ||
+      (testDef.totalMarks && allQuestions.length > 0 ? Number((testDef.totalMarks / allQuestions.length).toFixed(2)) : null);
+    const configuredNegativePenalty = testDef.sectionsConfig?.General?.negativeMarks !== undefined
+      ? Math.abs(Number(testDef.sectionsConfig.General.negativeMarks))
+      : 1;
 
     const answers = submission.answers || {};
     const pattern = testDef.examType || 'NEET';
@@ -495,14 +527,15 @@ async function submitExam(req, res, next) {
               earnedMarks = Math.min(studentArr.length, 3);
             }
           } else {
-            // Standard Single Choice MCQ (+4, -1 or +3, -1)
+            // Standard Single Choice MCQ
             const correctOpt = Number(q.correctAnswer !== undefined ? q.correctAnswer : q.correctOption);
+            const mcqCorrectMarks = configuredMarksPerCorrect || ((pattern === 'JEE_ADVANCED') ? 3 : 4);
             if (Number(ans.selectedOption) === correctOpt) {
               isCorrect = true;
-              earnedMarks = (pattern === 'JEE_ADVANCED') ? 3 : 4;
+              earnedMarks = mcqCorrectMarks;
             } else {
               isCorrect = false;
-              penaltyMarks = 1;
+              penaltyMarks = configuredNegativePenalty;
             }
           }
 
@@ -613,6 +646,10 @@ async function getSubmissionResult(req, res, next) {
 
     if (!submission) {
       return errorResponse(res, 'Submission not found', 404);
+    }
+
+    if (submission.status !== 'SUBMITTED') {
+      return errorResponse(res, 'Answer key & solutions are available only after submitting the exam.', 403);
     }
 
     if (submission.category === 'STUDENT_TEST_SERIES' && submission.isPublished === false && req.user && req.user.role === 'student') {

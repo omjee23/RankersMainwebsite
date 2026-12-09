@@ -1,4 +1,3 @@
-const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { collections } = require('../config/db');
 const { jsonToCsv } = require('../utils/excelParser');
@@ -8,46 +7,21 @@ const {
   normalizeSource
 } = require('../utils/enrollmentAttribution');
 const { sendStudentAdmissionCredentialsEmail } = require('../services/emailService');
-
-function generateRandomStudentPassword(length = 8) {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-  let suffix = '';
-  for (let i = 0; i < Math.max(5, length - 3); i++) {
-    suffix += chars[crypto.randomInt(0, chars.length)];
-  }
-  return `Rp@${suffix}`;
-}
-
-function getNextStudentId() {
-  let maxSeq = 1000;
-  const allAdmissions = collections.admissions.find();
-  const allUsers = collections.users.find();
-  const checkItem = (item) => {
-    if (!item) return;
-    const sId = item.studentId || item.rollNumber;
-    if (sId) {
-      const match = String(sId).match(/Rankers@(\d+)/i);
-      if (match && match[1]) {
-        const num = parseInt(match[1], 10);
-        if (!isNaN(num) && num > maxSeq) maxSeq = num;
-      }
-    }
-  };
-  allAdmissions.forEach(checkItem);
-  allUsers.forEach(checkItem);
-  return `Rankers@${maxSeq + 1}`;
-}
+const {
+  generateRandomNumericPassword,
+  generateUniqueRankersStudentId
+} = require('../utils/studentCredentials');
 
 async function provisionApprovedStudentCredentials(admission, options = {}) {
   const id = admission.id;
-  const studentId = (options.studentId || admission.studentId || '').trim() || getNextStudentId();
+  const studentId = (options.studentId || admission.studentId || '').trim() || generateUniqueRankersStudentId();
   const shouldGenerateNewPass = Boolean(
     options.regeneratePassword || !admission.studentId || !admission.studentPassword
   );
   const plainPassword = options.password
     ? String(options.password).trim()
     : shouldGenerateNewPass
-      ? generateRandomStudentPassword()
+      ? generateRandomNumericPassword(8)
       : admission.studentPassword;
 
   const studentName = `${admission.firstName || ''} ${admission.lastName || ''}`.trim() || 'Admitted Student';

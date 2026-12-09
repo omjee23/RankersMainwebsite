@@ -89,7 +89,7 @@ export default function RankXModal({
     fatherName: '',
     mobile: user?.mobile || '',
     email: user?.email || '',
-    targetClass: '11th',
+    targetClass: 'Class 11',
     stream: user?.targetStream || 'IIT_JEE',
     schoolName: '',
     examMode: 'ONLINE',
@@ -243,7 +243,7 @@ export default function RankXModal({
     setFormData(prev => ({
       ...prev,
       stream: newStream,
-      targetClass: classList[0] || '11th'
+      targetClass: classList[0] || 'Class 11'
     }));
   };
 
@@ -615,7 +615,7 @@ export default function RankXModal({
                         className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-yellow"
                       >
                         {(DYNAMIC_CLASS_OPTIONS[formData.stream] || ALL_CLASSES).map(opt => (
-                          <option key={opt} value={opt}>Class {opt}</option>
+                          <option key={opt} value={opt}>{opt === 'Class 11' ? 'Class 11th' : opt === 'Class 12' ? 'Class 12th' : opt}</option>
                         ))}
                       </select>
                     </div>

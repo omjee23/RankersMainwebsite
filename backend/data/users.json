@@ -132,5 +132,23 @@
     "originExam": "RSAT",
     "signupAt": "2026-12-08T20:37:19.610Z",
     "lastLoginAt": "2026-12-08T20:37:19.610Z"
+  },
+  {
+    "id": "031c72b1-0191-4afd-b68a-ce837ea25bbf",
+    "createdAt": "2026-12-08T21:24:07.807Z",
+    "updatedAt": "2026-12-08T21:24:07.807Z",
+    "fullName": "Aarav Verma",
+    "mobile": "9876501234",
+    "email": "aarav.verify.random@example.com",
+    "role": "student",
+    "isEnrolled": true,
+    "studentId": "Rankers@65351",
+    "password": "$2b$10$sEk6rrTXw1HB/0jY5Z1biOUeqgxh.xLInOozimTkV4f2A19zt7FSC",
+    "targetClass": "Class 11",
+    "targetStream": "NEET",
+    "centreName": "Vijay Nagar Main Campus",
+    "admissionNo": "RP-ADM-2026-0101",
+    "batchName": "NEET Achiever Batch 2026-27",
+    "verifiedAt": "2026-12-08T21:24:07.807Z"
   }
 ]

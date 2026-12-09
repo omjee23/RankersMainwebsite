@@ -1,6 +1,10 @@
 const bcrypt = require('bcryptjs');
 const { collections } = require('../config/db');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
+const {
+  generateRandomNumericPassword,
+  generateUniqueRankersStudentId
+} = require('../utils/studentCredentials');
 
 /**
  * Super Admin & Management Overview Statistics
@@ -125,10 +129,10 @@ async function createStudent(req, res, next) {
       );
     }
 
-    // Determine password: use provided password or auto-generate readable one
-    const plainPassword = (password && password.trim()) ? password.trim() : `Rankers@${Math.floor(1000 + Math.random() * 9000)}`;
+    // Determine password: use provided password or auto-generate 8-digit random numeric password
+    const plainPassword = (password && password.trim()) ? password.trim() : generateRandomNumericPassword(8);
     const hashedPassword = await bcrypt.hash(plainPassword, 10);
-    const studentCode = `RP-${Date.now().toString().slice(-6)}`;
+    const studentCode = generateUniqueRankersStudentId();
 
     const newStudent = collections.users.create({
       fullName: fullName.trim(),
@@ -174,7 +178,7 @@ async function resetStudentPassword(req, res, next) {
       return errorResponse(res, 'Student account not found', 404);
     }
 
-    const plainPassword = (newPassword && newPassword.trim()) ? newPassword.trim() : `Rankers@${Math.floor(1000 + Math.random() * 9000)}`;
+    const plainPassword = (newPassword && newPassword.trim()) ? newPassword.trim() : generateRandomNumericPassword(8);
     const hashedPassword = await bcrypt.hash(plainPassword, 10);
 
     const updated = collections.users.findByIdAndUpdate(student.id, {

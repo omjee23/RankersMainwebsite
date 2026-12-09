@@ -25,6 +25,9 @@ import {
 import { adminApi } from '../services/adminApi';
 import RsatLogo, { RsatBrandText } from './RsatLogo';
 import CandidateEditModal from './CandidateEditModal';
+import ExamPapersSection from './ExamPapersSection';
+import ExamPaperQuestionsModal from './ExamPaperQuestionsModal';
+import { getClassesForBatch, normalizeClassForBatch } from '../utils/batchOptions';
 import {
   getSourceMeta,
   formatCandidateForCopy,
@@ -62,19 +65,20 @@ export default function RsatCommandCenterDesk() {
   const [editingCandidate, setEditingCandidate] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
 
-  // Paper Designer Modals
+  // Paper Designer & CBT Builder Modals
   const [createPaperModalOpen, setCreatePaperModalOpen] = useState(false);
   const [oldPapersModalOpen, setOldPapersModalOpen] = useState(false);
+  const [activeBuilderPaper, setActiveBuilderPaper] = useState(null);
   const [savingPaper, setSavingPaper] = useState(false);
 
   const [newPaperForm, setNewPaperForm] = useState({
     title: '',
-    stream: 'ALL',
+    stream: 'IIT_JEE',
     targetClass: 'Class 11',
     durationMinutes: 45,
     totalMarks: 120,
     totalQuestions: 30,
-    makeActive: true
+    makeActive: false
   });
 
   const fetchData = async (month = selectedMonth) => {
@@ -99,7 +103,7 @@ export default function RsatCommandCenterDesk() {
     return (data.rsatPapers || []).find(p => p.active) || (data.rsatPapers || [])[0];
   }, [data.rsatPapers]);
 
-  // Handle Paper Creation
+  // Handle Paper Creation -> immediately open CBT Question Uploader
   const handleCreatePaper = async (e) => {
     e.preventDefault();
     if (!newPaperForm.title.trim()) {
@@ -111,8 +115,20 @@ export default function RsatCommandCenterDesk() {
     try {
       const res = await adminApi.createRSATPaper(newPaperForm);
       if (res && res.success) {
-        alert('New RSAT Paper created successfully!');
+        const createdPaper = res.data || res.paper;
         setCreatePaperModalOpen(false);
+        setNewPaperForm({
+          title: '',
+          stream: 'IIT_JEE',
+          targetClass: 'Class 11',
+          durationMinutes: 45,
+          totalMarks: 120,
+          totalQuestions: 30,
+          makeActive: false
+        });
+        if (createdPaper) {
+          setActiveBuilderPaper(createdPaper);
+        }
         fetchData();
       } else {
         alert(res?.message || 'Failed to create RSAT paper');
@@ -124,18 +140,32 @@ export default function RsatCommandCenterDesk() {
     }
   };
 
-  // Handle Set Active Paper
-  const handleSetActivePaper = async (id, title) => {
+  // Handle Go Live / Take Offline toggle
+  const handleSetActivePaper = async (id, title, nextLive = true) => {
     try {
-      const res = await adminApi.setActiveRSATPaper(id);
+      const res = await adminApi.setActiveRSATPaper(id, nextLive);
       if (res && res.success) {
-        alert(`RSAT Paper "${title}" is now ACTIVE on the website!`);
+        alert(
+          nextLive
+            ? `RSAT Paper "${title}" is now LIVE on the student portal!`
+            : `RSAT Paper "${title}" set to Draft (hidden from students).`
+        );
         fetchData();
       } else {
-        alert(res?.message || 'Failed to set active paper');
+        alert(res?.message || 'Failed to update paper live status');
       }
     } catch (err) {
       alert('Error: ' + err.message);
+    }
+  };
+
+  const handleDeletePaper = async (paper) => {
+    if (!window.confirm(`Delete RSAT paper "${paper.title}" and all its questions?`)) return;
+    const res = await adminApi.deleteRSATPaper(paper.id);
+    if (res?.success) {
+      await fetchData();
+    } else {
+      alert(res?.message || 'Failed to delete RSAT paper');
     }
   };
 
@@ -421,6 +451,16 @@ export default function RsatCommandCenterDesk() {
           <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">Admissions via RSAT</p>
         </div>
       </div>
+
+      {/* ON-PAGE RSAT PAPERS & CBT QUESTION BANK SECTION */}
+      <ExamPapersSection
+        examCategory="RSAT"
+        papers={data.rsatPapers || []}
+        onOpenCreate={() => setCreatePaperModalOpen(true)}
+        onOpenQuestions={(paper) => setActiveBuilderPaper(paper)}
+        onToggleLive={(paper) => handleSetActivePaper(paper.id, paper.title, !paper.active)}
+        onDeletePaper={handleDeletePaper}
+      />
 
       {/* 3. ENROLLED STUDENTS SOURCED VIA RSAT BANNER */}
       {data.enrolledStudents && data.enrolledStudents.length > 0 && (
@@ -780,12 +820,18 @@ export default function RsatCommandCenterDesk() {
                   <label className="block mb-1 text-slate-900 font-bold">Target Stream</label>
                   <select
                     value={newPaperForm.stream}
-                    onChange={(e) => setNewPaperForm({ ...newPaperForm, stream: e.target.value })}
+                    onChange={(e) => {
+                      const nextStream = e.target.value;
+                      setNewPaperForm({
+                        ...newPaperForm,
+                        stream: nextStream,
+                        targetClass: normalizeClassForBatch(nextStream, newPaperForm.targetClass)
+                      });
+                    }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-yellow font-bold text-slate-800"
                   >
-                    <option value="ALL">All Streams (Common)</option>
-                    <option value="NEET">NEET-UG Focused</option>
-                    <option value="JEE">IIT-JEE Focused</option>
+                    <option value="IIT_JEE">IIT-JEE (11th / 12th &bull; PCM)</option>
+                    <option value="NEET">NEET-UG (11th / 12th &bull; PCB)</option>
                     <option value="FOUNDATION">Foundation (9th &amp; 10th)</option>
                   </select>
                 </div>
@@ -797,10 +843,9 @@ export default function RsatCommandCenterDesk() {
                     onChange={(e) => setNewPaperForm({ ...newPaperForm, targetClass: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-yellow font-bold text-slate-800"
                   >
-                    <option value="Class 11">Class 11th</option>
-                    <option value="Class 12">Class 12th</option>
-                    <option value="Dropper">Dropper / Repeater</option>
-                    <option value="Class 9/10">Foundation (Class 9/10)</option>
+                    {getClassesForBatch(newPaperForm.stream).map((cls) => (
+                      <option key={cls.value} value={cls.value}>{cls.label}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -861,7 +906,7 @@ export default function RsatCommandCenterDesk() {
                   disabled={savingPaper}
                   className="px-5 py-2 rounded-xl bg-brand-navy hover:bg-[#081533] text-brand-yellow font-black shadow-md transition disabled:opacity-50"
                 >
-                  {savingPaper ? 'Creating...' : 'Save & Publish Paper'}
+                  {savingPaper ? 'Creating...' : 'Create Paper & Upload Questions →'}
                 </button>
               </div>
             </form>
@@ -923,18 +968,32 @@ export default function RsatCommandCenterDesk() {
                     </div>
                   </div>
 
-                  <div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOldPapersModalOpen(false);
+                        setActiveBuilderPaper(paper);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"
+                    >
+                      Questions ({paper.uploadedQuestionsCount ?? 0}/{paper.totalQuestions})
+                    </button>
                     {paper.active ? (
-                      <span className="px-3.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-black">
-                        Active Paper ✓
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleSetActivePaper(paper.id, paper.title, false)}
+                        className="px-3.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-black"
+                      >
+                        Hide (Set Draft)
+                      </button>
                     ) : (
                       <button
                         type="button"
-                        onClick={() => handleSetActivePaper(paper.id, paper.title)}
+                        onClick={() => handleSetActivePaper(paper.id, paper.title, true)}
                         className="px-3.5 py-1.5 rounded-xl bg-brand-navy hover:bg-[#081533] text-brand-yellow text-xs font-bold shadow-xs transition"
                       >
-                        Set as Active Paper
+                        Go Live
                       </button>
                     )}
                   </div>
@@ -963,6 +1022,14 @@ export default function RsatCommandCenterDesk() {
           onSave={handleSaveCandidate}
         />
       )}
+
+      <ExamPaperQuestionsModal
+        isOpen={Boolean(activeBuilderPaper)}
+        examCategory="RSAT"
+        paper={activeBuilderPaper}
+        onClose={() => setActiveBuilderPaper(null)}
+        onPaperUpdated={() => fetchData(selectedMonth)}
+      />
 
     </div>
   );

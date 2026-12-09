@@ -20,6 +20,7 @@ import {
 import confetti from 'canvas-confetti';
 import { api } from '../services/api';
 import { openCashfreeCheckout } from '../utils/cashfree';
+import { getClassesForBatch, normalizeClassForBatch } from '../utils/batchOptions';
 
 export default function CashfreePaymentPortalModal({ isOpen, onClose, initialPurpose = null, user = null }) {
   const [selectedCategory, setSelectedCategory] = useState(initialPurpose || 'RSAT_EXAM_FEE');
@@ -588,12 +589,19 @@ export default function CashfreePaymentPortalModal({ isOpen, onClose, initialPur
                     </label>
                     <select
                       value={formData.stream}
-                      onChange={(e) => setFormData({ ...formData, stream: e.target.value })}
+                      onChange={(e) => {
+                        const nextStream = e.target.value;
+                        setFormData({
+                          ...formData,
+                          stream: nextStream,
+                          targetClass: normalizeClassForBatch(nextStream, formData.targetClass)
+                        });
+                      }}
                       className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white font-bold"
                     >
                       <option value="JEE">IIT-JEE (Mains &amp; Advanced)</option>
                       <option value="NEET">NEET-UG (Medical)</option>
-                      <option value="FOUNDATION">Foundation PNCF (9th &amp; 10th)</option>
+                      <option value="FOUNDATION">Foundation (Class 9th &amp; 10th)</option>
                     </select>
                   </div>
 
@@ -606,11 +614,9 @@ export default function CashfreePaymentPortalModal({ isOpen, onClose, initialPur
                       onChange={(e) => setFormData({ ...formData, targetClass: e.target.value })}
                       className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white font-bold"
                     >
-                      <option value="Class 11">Class 11th</option>
-                      <option value="Class 12">Class 12th</option>
-                      <option value="Dropper">Dropper / Repeater</option>
-                      <option value="Class 9">Class 9th PNCF</option>
-                      <option value="Class 10">Class 10th PNCF</option>
+                      {getClassesForBatch(formData.stream).map((cls) => (
+                        <option key={cls.value} value={cls.value}>{cls.label}</option>
+                      ))}
                     </select>
                   </div>
 

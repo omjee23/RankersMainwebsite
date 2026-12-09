@@ -3,8 +3,13 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (typeof window 
 export const MAIN_WEBSITE_URL =
   import.meta.env.VITE_MAIN_WEBSITE_URL ||
   (typeof window !== 'undefined' && window.location.hostname !== 'localhost'
-    ? 'https://rankerspath.in'
+    ? 'https://rankerspath.co.in'
     : 'http://localhost:5175');
+
+export const PUBLIC_PORTAL_URL =
+  import.meta.env.VITE_MAIN_WEBSITE_URL && !String(import.meta.env.VITE_MAIN_WEBSITE_URL).includes('localhost')
+    ? import.meta.env.VITE_MAIN_WEBSITE_URL
+    : 'https://rankerspath.co.in';
 
 function getAdminHeaders() {
   const token = localStorage.getItem('rp_admin_token');
@@ -301,7 +306,57 @@ export const adminApi = {
     }
   },
 
-  // Questions
+  // Questions (Paper-scoped & Bank)
+  async getPaperQuestions(testId) {
+    try {
+      const qs = testId ? `?testId=${encodeURIComponent(testId)}` : '';
+      const res = await fetch(`${API_BASE_URL}/questions${qs}`, {
+        headers: getAdminHeaders()
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message, data: [] };
+    }
+  },
+
+  async batchSavePaperQuestions(testId, questions) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/questions/paper/${encodeURIComponent(testId)}/batch`, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ questions })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async updateQuestion(id, payload) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/questions/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async deleteQuestion(id) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/questions/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: getAdminHeaders()
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
   async getQuestions() {
     try {
       const res = await fetch(`${API_BASE_URL}/questions`, {
@@ -1138,10 +1193,36 @@ export const adminApi = {
     }
   },
 
-  async setActiveRSATPaper(id) {
+  async updateRSATPaper(id, payload) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/rsat/paper/${id}`, {
+        method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async setActiveRSATPaper(id, active = true) {
     try {
       const res = await fetch(`${API_BASE_URL}/rsat/set-active-paper/${id}`, {
         method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ active })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async deleteRSATPaper(id) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/rsat/paper/${id}`, {
+        method: 'DELETE',
         headers: getAdminHeaders()
       });
       return await res.json();
@@ -1203,10 +1284,36 @@ export const adminApi = {
     }
   },
 
-  async setActiveRankXPaper(id) {
+  async updateRankXPaper(id, payload) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/rankx/paper/${id}`, {
+        method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async setActiveRankXPaper(id, active = true) {
     try {
       const res = await fetch(`${API_BASE_URL}/rankx/set-active-paper/${id}`, {
         method: 'PUT',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ active })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async deleteRankXPaper(id) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/rankx/paper/${id}`, {
+        method: 'DELETE',
         headers: getAdminHeaders()
       });
       return await res.json();

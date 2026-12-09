@@ -210,11 +210,9 @@ export default function ContactAndEnquiry({ cmsContent }) {
                     onChange={(e) => setFormState({ ...formState, targetStream: e.target.value })}
                     className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-yellow font-medium text-sm bg-white"
                   >
-                    <option value="NEET">NEET (Medical UG)</option>
-                    <option value="IIT_JEE">IIT-JEE (Mains + Advanced)</option>
-                    <option value="FOUNDATION">Class 9th / 10th Foundation</option>
-                    <option value="DROPPER_NEET">NEET Dropper (Batch starting 24 June)</option>
-                    <option value="DROPPER_JEE">IIT-JEE Dropper / Repeater</option>
+                    <option value="NEET">NEET (Class 11th / 12th)</option>
+                    <option value="IIT_JEE">IIT-JEE (Class 11th / 12th)</option>
+                    <option value="FOUNDATION">Foundation (Class 9th &amp; 10th)</option>
                   </select>
                 </div>
 

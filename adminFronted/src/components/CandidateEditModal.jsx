@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Save, Loader2, CheckCircle2, Copy, Check } from 'lucide-react';
+import { getClassesForBatch, normalizeClassForBatch } from '../utils/batchOptions';
 import {
   ADMISSION_SOURCE_OPTIONS,
   copyTextToClipboard,
@@ -191,22 +192,32 @@ export default function CandidateEditModal({
               <label className="block font-bold text-slate-700 mb-1">Stream</label>
               <select
                 value={form.stream}
-                onChange={(e) => setField('stream', e.target.value)}
+                onChange={(e) => {
+                  const nextStream = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    stream: nextStream,
+                    targetClass: normalizeClassForBatch(nextStream, prev.targetClass)
+                  }));
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold bg-white focus:outline-none focus:ring-2 focus:ring-brand-yellow"
               >
-                <option value="IIT/JEE">IIT / JEE</option>
+                <option value="IIT_JEE">IIT-JEE</option>
                 <option value="NEET">NEET</option>
-                <option value="Other Classes">Foundation / Other Classes</option>
+                <option value="FOUNDATION">Foundation (9th &amp; 10th)</option>
               </select>
             </div>
             <div>
               <label className="block font-bold text-slate-700 mb-1">Target Class</label>
-              <input
-                type="text"
+              <select
                 value={form.targetClass}
                 onChange={(e) => setField('targetClass', e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold focus:outline-none focus:ring-2 focus:ring-brand-yellow"
-              />
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-brand-yellow"
+              >
+                {getClassesForBatch(form.stream).map((cls) => (
+                  <option key={cls.value} value={cls.value}>{cls.label}</option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="block font-bold text-slate-700 mb-1">School Name</label>

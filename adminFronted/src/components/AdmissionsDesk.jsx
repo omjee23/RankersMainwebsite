@@ -29,7 +29,8 @@ import {
   Send,
   UserPlus
 } from 'lucide-react';
-import { adminApi, MAIN_WEBSITE_URL } from '../services/adminApi';
+import { adminApi, PUBLIC_PORTAL_URL } from '../services/adminApi';
+import { getClassesForBatch, normalizeClassForBatch } from '../utils/batchOptions';
 import {
   ADMISSION_SOURCE_OPTIONS,
   getSourceMeta,
@@ -71,7 +72,7 @@ export default function AdmissionsDesk() {
     dob: '',
     gender: 'Male',
     stream: 'NEET',
-    targetClass: 'XI studying',
+    targetClass: 'Class 11',
     schoolName: '',
     city: 'Indore',
     address: '',
@@ -164,7 +165,7 @@ export default function AdmissionsDesk() {
     try {
       const res = await adminApi.createOfflineAdmission({
         ...offlineForm,
-        portalUrl: `${MAIN_WEBSITE_URL}/`
+        portalUrl: `${PUBLIC_PORTAL_URL}/`
       });
       if (res && res.success) {
         setOfflineModalOpen(false);
@@ -240,7 +241,7 @@ export default function AdmissionsDesk() {
     try {
       const res = await adminApi.updateAdmission(selectedAdm.id, {
         ...officeForm,
-        portalUrl: `${MAIN_WEBSITE_URL}/`
+        portalUrl: `${PUBLIC_PORTAL_URL}/`
       });
       if (res && res.success) {
         const updatedRecord = res.data ? { ...selectedAdm, ...officeForm, ...res.data } : { ...selectedAdm, ...officeForm };
@@ -277,7 +278,7 @@ export default function AdmissionsDesk() {
     try {
       const res = await adminApi.updateAdmission(id, {
         status: newStatus,
-        portalUrl: `${MAIN_WEBSITE_URL}/`
+        portalUrl: `${PUBLIC_PORTAL_URL}/`
       });
       if (res && res.success) {
         setAdmissions(prev =>
@@ -308,7 +309,7 @@ export default function AdmissionsDesk() {
     }
   };
 
-  // Generate Student Credentials (Rankers@XXXX + Random Password)
+  // Generate Student Credentials (Rankers@XXXXX + 8-Digit Random Password)
   const handleGenerateCredentials = async (adm, regeneratePassword = false) => {
     if (adm.studentId && !regeneratePassword) {
       setGeneratedCreds({
@@ -331,8 +332,8 @@ export default function AdmissionsDesk() {
 
     const studentFullName = `${adm.firstName} ${adm.lastName}`.trim();
     const confirmMsg = regeneratePassword
-      ? `Generate a NEW random password for ${studentFullName} (${adm.studentId}) and send login details?`
-      : `Approve & generate Student ID (Rankers@XXXX) + Random Password for ${studentFullName}?`;
+      ? `Generate a NEW 8-digit random numeric password for ${studentFullName} (${adm.studentId}) and send login details?`
+      : `Approve & generate Student ID (Rankers@XXXXX) + 8-Digit Random Password for ${studentFullName}?`;
     if (!window.confirm(confirmMsg)) {
       return;
     }
@@ -342,7 +343,7 @@ export default function AdmissionsDesk() {
       const res = await adminApi.generateStudentCredentials(adm.id, {
         email: (regeneratePassword ? credEmail : adm.email) || '',
         regeneratePassword,
-        portalUrl: `${MAIN_WEBSITE_URL}/`
+        portalUrl: `${PUBLIC_PORTAL_URL}/`
       });
       if (res && res.success) {
         setGeneratedCreds(res.data);
@@ -397,7 +398,7 @@ export default function AdmissionsDesk() {
     try {
       const res = await adminApi.sendStudentCredentialsEmail(generatedCreds.admissionId, {
         email: cleanEmail,
-        portalUrl: `${MAIN_WEBSITE_URL}/`
+        portalUrl: `${PUBLIC_PORTAL_URL}/`
       });
       if (!res?.success && String(res?.message || '').includes('API route not found')) {
         // Fallback: save email via updateAdmission if server hasn't restarted yet
@@ -917,7 +918,7 @@ export default function AdmissionsDesk() {
                               ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300'
                               : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs'
                           }`}
-                          title={adm.studentId ? `View ID: ${adm.studentId}` : 'Approve & Generate Student ID (Rankers@XXXX)'}
+                          title={adm.studentId ? `View ID: ${adm.studentId}` : 'Approve & Generate Student ID (Rankers@XXXXX)'}
                         >
                           <Key className="w-3.5 h-3.5" />
                           <span className="hidden sm:inline">{adm.studentId ? 'ID' : 'Enrol'}</span>
@@ -1278,13 +1279,13 @@ export default function AdmissionsDesk() {
                         {selectedAdm.studentId ? (
                           <span>Enrolled Student ID: <strong className="font-mono text-brand-navy">{selectedAdm.studentId}</strong></span>
                         ) : (
-                          <span>Assign Official Student ID (Rankers@XXXX)</span>
+                          <span>Assign Official Student ID (Rankers@XXXXX)</span>
                         )}
                       </h5>
                       <p className="text-xs text-emerald-700">
                         {selectedAdm.studentId
-                          ? `Password: ${selectedAdm.studentPassword || `Rankers#${selectedAdm.studentId.replace(/\D/g, '')}`} • Student can log in directly at website.`
-                          : 'Generates sequential Rankers@XXXX ID and allows student to access Enrolled Student Portal (Lectures, Batches, Notes).'}
+                          ? `Password: ${selectedAdm.studentPassword || 'Click View Credentials'} • Student can log in directly at website.`
+                          : 'Generates unique random 5-digit Rankers@XXXXX ID and 8-digit numeric password for Enrolled Student Portal.'}
                       </p>
                     </div>
 
@@ -1409,7 +1410,7 @@ export default function AdmissionsDesk() {
 
               <div className="pt-1 text-[11px] text-slate-500">
                 <span>Portal Link: </span>
-                <span className="font-mono font-bold text-slate-700">{MAIN_WEBSITE_URL}/</span>
+                <span className="font-mono font-bold text-slate-700">{PUBLIC_PORTAL_URL}/</span>
               </div>
             </div>
 
@@ -1446,7 +1447,7 @@ export default function AdmissionsDesk() {
                   href={`mailto:${encodeURIComponent(credEmail.trim())}?subject=${encodeURIComponent(
                     `RankersPath Admission Approved — Student ID ${generatedCreds.studentId}`
                   )}&body=${encodeURIComponent(
-                    `Dear ${generatedCreds.studentName},\n\nCongratulations! Your admission at RankersPath (${generatedCreds.stream || ''} ${generatedCreds.targetClass || ''}) has been approved.\n\nYour Student Portal Login Credentials:\nPortal Link: ${MAIN_WEBSITE_URL}/\nRegistered Email: ${credEmail.trim()}\nStudent ID: ${generatedCreds.studentId}\nTemporary Password: ${generatedCreds.password}\n\nYou can log in with your Email or Student ID and change your password inside the portal (or use Forgot Password with Email OTP anytime).\n\nTeam RankersPath Indore`
+                    `Dear ${generatedCreds.studentName},\n\nCongratulations! Your admission at RankersPath (${generatedCreds.stream || ''} ${generatedCreds.targetClass || ''}) has been approved.\n\nYour Student Portal Login Credentials:\nPortal Link: ${PUBLIC_PORTAL_URL}/\nRegistered Email: ${credEmail.trim()}\nStudent ID: ${generatedCreds.studentId}\nTemporary Password: ${generatedCreds.password}\n\nYou can log in with your Email or Student ID and change your password inside the portal (or use Forgot Password with Email OTP anytime).\n\nTeam RankersPath Indore`
                   )}`}
                   className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-700 hover:underline"
                 >
@@ -1461,7 +1462,7 @@ export default function AdmissionsDesk() {
               {generatedCreds.mobile && (
                 <a
                   href={`https://wa.me/91${generatedCreds.mobile.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(
-                    `Dear ${generatedCreds.studentName},\nCongratulations! Your admission at RankersPath is confirmed.\n\nYour Student Portal Credentials are:\nStudent ID: ${generatedCreds.studentId}\nPassword: ${generatedCreds.password}\nLogin at: ${MAIN_WEBSITE_URL}/\n\nTeam RankersPath Indore`
+                    `Dear ${generatedCreds.studentName},\nCongratulations! Your admission at RankersPath is confirmed.\n\nYour Student Portal Credentials are:\nStudent ID: ${generatedCreds.studentId}\nPassword: ${generatedCreds.password}\nLogin at: ${PUBLIC_PORTAL_URL}/\n\nTeam RankersPath Indore`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -1475,7 +1476,7 @@ export default function AdmissionsDesk() {
               <button
                 type="button"
                 onClick={() => {
-                  const fullMsg = `Dear ${generatedCreds.studentName}, your RankersPath Student Portal ID is ${generatedCreds.studentId} and Password is ${generatedCreds.password}. Login at ${MAIN_WEBSITE_URL}/`;
+                  const fullMsg = `Dear ${generatedCreds.studentName}, your RankersPath Student Portal ID is ${generatedCreds.studentId} and Password is ${generatedCreds.password}. Login at ${PUBLIC_PORTAL_URL}/`;
                   handleCopyText(fullMsg, 'all');
                 }}
                 className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2"
@@ -1599,12 +1600,19 @@ export default function AdmissionsDesk() {
                   <label className="block font-bold text-slate-700 mb-1">Course Stream *</label>
                   <select
                     value={offlineForm.stream}
-                    onChange={(e) => setOfflineForm({ ...offlineForm, stream: e.target.value })}
+                    onChange={(e) => {
+                      const nextStream = e.target.value;
+                      setOfflineForm({
+                        ...offlineForm,
+                        stream: nextStream,
+                        targetClass: normalizeClassForBatch(nextStream, offlineForm.targetClass)
+                      });
+                    }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white"
                   >
-                    <option value="NEET">NEET (UG)</option>
-                    <option value="IIT/JEE">IIT / JEE</option>
-                    <option value="Other Classes">Foundation (Class 9th / 10th)</option>
+                    <option value="NEET">NEET (Class 11th / 12th)</option>
+                    <option value="IIT/JEE">IIT-JEE (Class 11th / 12th)</option>
+                    <option value="FOUNDATION">Foundation (Class 9th &amp; 10th)</option>
                   </select>
                 </div>
                 <div>
@@ -1614,11 +1622,9 @@ export default function AdmissionsDesk() {
                     onChange={(e) => setOfflineForm({ ...offlineForm, targetClass: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white"
                   >
-                    <option value="XI studying">Class XI studying</option>
-                    <option value="XII studying">Class XII studying</option>
-                    <option value="XII passed (Dropper)">Class XII passed (Dropper)</option>
-                    <option value="IX studying">Class IX Foundation</option>
-                    <option value="X studying">Class X Foundation</option>
+                    {getClassesForBatch(offlineForm.stream).map((cls) => (
+                      <option key={cls.value} value={cls.value}>{cls.label}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -1725,7 +1731,7 @@ export default function AdmissionsDesk() {
                 />
                 <div>
                   <span className="font-black text-emerald-950 block">
-                    Approve Immediately &amp; Generate Student Login (Rankers@XXXX + Random Password)
+                    Approve Immediately &amp; Generate Student Login (Rankers@XXXXX + 8-Digit Random Password)
                   </span>
                   <span className="text-[11px] text-emerald-800">
                     Walk-in admission save hote hi student portal account active ho jayega aur credentials screen + email par mil jayenge.

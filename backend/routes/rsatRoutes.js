@@ -8,7 +8,9 @@ const {
   getRsatNotifications,
   getRSATCommandCenterData,
   createRSATPaper,
+  updateRSATPaper,
   setActiveRSATPaper,
+  deleteRSATPaper,
   updateRSATCandidate,
   deleteRSATCandidate
 } = require('../controllers/rsatController');
@@ -25,7 +27,9 @@ router.get('/notifications', optionalAuthMiddleware, getRsatNotifications);
 const adminOnly = [authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher'])];
 router.get('/command-center', ...adminOnly, getRSATCommandCenterData);
 router.post('/create-paper', ...adminOnly, createRSATPaper);
+router.put('/paper/:id', ...adminOnly, updateRSATPaper);
 router.put('/set-active-paper/:id', ...adminOnly, setActiveRSATPaper);
+router.delete('/paper/:id', ...adminOnly, deleteRSATPaper);
 router.put('/candidate/:id', ...adminOnly, updateRSATCandidate);
 router.delete('/candidate/:id', ...adminOnly, deleteRSATCandidate);
 

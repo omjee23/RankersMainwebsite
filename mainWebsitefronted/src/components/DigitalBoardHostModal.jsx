@@ -70,7 +70,7 @@ export default function DigitalBoardHostModal({ isOpen, onClose, initialPin = nu
       `🎯 Stream: *${classData?.stream || 'NEET/JEE'} (${batchName})*\n` +
       `📺 Studio: *Epson 75" 4K Smart Board (Vijay Nagar Centre - Hall 1)*\n\n` +
       `👉 Join Live Class on Student Portal:\n` +
-      `${typeof window !== 'undefined' ? window.location.origin : 'https://rankerspath.in'}\n\n` +
+      `${typeof window !== 'undefined' ? window.location.origin : 'https://rankerspath.co.in'}\n\n` +
       `Class has commenced on the digital smart board. Please join immediately with your notes!`;
     
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');

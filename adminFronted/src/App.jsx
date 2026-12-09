@@ -53,7 +53,8 @@ import {
   ExternalLink,
   PhoneCall
 } from 'lucide-react';
-import { adminApi } from './services/adminApi';
+import { adminApi, MAIN_WEBSITE_URL, PUBLIC_PORTAL_URL } from './services/adminApi';
+import { getClassesForBatch, normalizeClassForBatch } from './utils/batchOptions';
 import { compressImage, resolvePhotoUrl } from './utils/imageCompressor';
 import AdmissionsDesk from './components/AdmissionsDesk';
 import StudyMaterialDesk from './components/StudyMaterialDesk';
@@ -263,12 +264,11 @@ export default function App() {
   const [copyToast, setCopyToast] = useState('');
 
   const generateStrongPassword = () => {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let code = '';
-    for (let i = 0; i < 4; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    let digits = String(Math.floor(1 + Math.random() * 9));
+    for (let i = 1; i < 8; i++) {
+      digits += String(Math.floor(Math.random() * 10));
     }
-    return `Rankers@${code}`;
+    return digits;
   };
 
   const handleCopyText = (text, label = 'Copied to clipboard!') => {
@@ -279,18 +279,19 @@ export default function App() {
 
   const getStudentWhatsAppUrl = (student, plainPassword) => {
     const cleanMobile = String(student.mobile || '').replace(/\D/g, '').slice(-10);
+    const idLine = student.studentId ? `🆔 *Student ID:* ${student.studentId}\n` : '';
     const passLine = plainPassword ? `🔑 *Password:* ${plainPassword}` : `🔑 *Password:* (Use your existing password or reset via 'Forgot Password')`;
     const text = `🎓 *RankersPath - Student Portal Login Credentials*
 Namaste ${student.fullName || 'Student'},
 RankersPath Coaching Indore में आपका स्वागत है! आपका स्टूडेंट पोर्टल खाता सक्रिय है।
 
-🌐 *Login Portal:* https://rankerspath.co.in
-📧 *Login Email:* ${student.email || 'N/A'}
+🌐 *Login Portal:* ${PUBLIC_PORTAL_URL}
+${idLine}📧 *Login Email:* ${student.email || 'N/A'}
 ${passLine}
 🎯 *Target:* ${student.targetStream || 'JEE/NEET'} (${student.targetClass || ''})
 📍 *Indore Campus Helpline:* +91 9131435511
 
-कृपया https://rankerspath.co.in पर जाकर अपने ईमेल और पासवर्ड से लॉगिन करें और अपनी कक्षाएं, अध्ययन सामग्री और टेस्ट सीरीज़ देखें।
+कृपया ${PUBLIC_PORTAL_URL} पर जाकर अपने ईमेल या Student ID और पासवर्ड से लॉगिन करें और अपनी कक्षाएं, अध्ययन सामग्री और टेस्ट सीरीज़ देखें।
 _Safalta Ka Sankalp • RankersPath, Indore_`;
 
     return `https://wa.me/91${cleanMobile}?text=${encodeURIComponent(text)}`;
@@ -1800,7 +1801,7 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
 
           <div className="flex items-center gap-3 flex-wrap">
             <a
-              href={import.meta.env.VITE_MAIN_WEBSITE_URL || 'http://localhost:5175'}
+              href={MAIN_WEBSITE_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-extrabold flex items-center gap-1.5 transition shadow-sm border border-slate-700"
@@ -2344,12 +2345,19 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
                         <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Target Stream</label>
                         <select
                           value={createStudentForm.targetStream}
-                          onChange={(e) => setCreateStudentForm({ ...createStudentForm, targetStream: e.target.value })}
+                          onChange={(e) => {
+                            const nextStream = e.target.value;
+                            setCreateStudentForm({
+                              ...createStudentForm,
+                              targetStream: nextStream,
+                              targetClass: normalizeClassForBatch(nextStream, createStudentForm.targetClass)
+                            });
+                          }}
                           className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
                         >
-                          <option value="NEET">NEET (Medical)</option>
-                          <option value="IIT_JEE">IIT-JEE (Main + Adv)</option>
-                          <option value="FOUNDATION">Foundation (Class 9-10)</option>
+                          <option value="NEET">NEET (Class 11th / 12th)</option>
+                          <option value="IIT_JEE">IIT-JEE (Class 11th / 12th)</option>
+                          <option value="FOUNDATION">Foundation (Class 9th &amp; 10th)</option>
                         </select>
                       </div>
 
@@ -2360,11 +2368,9 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
                           onChange={(e) => setCreateStudentForm({ ...createStudentForm, targetClass: e.target.value })}
                           className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
                         >
-                          <option value="Class 11">Class 11th</option>
-                          <option value="Class 12">Class 12th</option>
-                          <option value="Dropper">Dropper / Target</option>
-                          <option value="Class 10">Class 10th</option>
-                          <option value="Class 9">Class 9th</option>
+                          {getClassesForBatch(createStudentForm.targetStream).map((cls) => (
+                            <option key={cls.value} value={cls.value}>{cls.label}</option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -2487,7 +2493,8 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
                       <button
                         type="button"
                         onClick={() => {
-                          const creds = `🎓 RankersPath - Student Portal Credentials\nName: ${createdStudentResult.student.fullName}\nPortal: https://rankerspath.co.in\nLogin Email: ${createdStudentResult.student.email}\nPassword: ${createdStudentResult.plainPassword}\nTarget: ${createdStudentResult.student.targetStream} (${createdStudentResult.student.targetClass})\nHelpline: +91 9131435511`;
+                          const idLine = createdStudentResult.student.studentId ? `Student ID: ${createdStudentResult.student.studentId}\n` : '';
+                          const creds = `🎓 RankersPath - Student Portal Credentials\nName: ${createdStudentResult.student.fullName}\nPortal: ${PUBLIC_PORTAL_URL}\n${idLine}Login Email: ${createdStudentResult.student.email}\nPassword: ${createdStudentResult.plainPassword}\nTarget: ${createdStudentResult.student.targetStream} (${createdStudentResult.student.targetClass})\nHelpline: +91 9131435511`;
                           handleCopyText(creds, 'Credentials copied to clipboard!');
                         }}
                         className="py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition"
@@ -4806,30 +4813,35 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Target Stream</label>
+                        <select
+                          value={testForm.stream}
+                          onChange={(e) => {
+                            const nextStream = e.target.value;
+                            setTestForm({
+                              ...testForm,
+                              stream: nextStream,
+                              classLevel: normalizeClassForBatch(nextStream, testForm.classLevel, { includeAllOption: nextStream === 'ALL' })
+                            });
+                          }}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-bold"
+                        >
+                          <option value="JEE">IIT-JEE (11th / 12th &bull; PCM)</option>
+                          <option value="NEET">NEET-UG (11th / 12th &bull; PCB)</option>
+                          <option value="FOUNDATION">Foundation (9th &amp; 10th)</option>
+                        </select>
+                      </div>
+
+                      <div>
                         <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Target Class</label>
                         <select
                           value={testForm.classLevel}
                           onChange={(e) => setTestForm({ ...testForm, classLevel: e.target.value })}
                           className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-bold"
                         >
-                          <option value="Class 11">Class 11th</option>
-                          <option value="Class 12">Class 12th</option>
-                          <option value="Dropper">Dropper / Repeater</option>
-                          <option value="Class 9-10">Class 9th / 10th Foundation</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Target Stream</label>
-                        <select
-                          value={testForm.stream}
-                          onChange={(e) => setTestForm({ ...testForm, stream: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-bold"
-                        >
-                          <option value="JEE">IIT-JEE</option>
-                          <option value="NEET">NEET-UG</option>
-                          <option value="FOUNDATION">Foundation</option>
-                          <option value="ALL">All Enrolled</option>
+                          {getClassesForBatch(testForm.stream, { includeAllOption: testForm.stream === 'ALL' }).map((cls) => (
+                            <option key={cls.value} value={cls.value}>{cls.label}</option>
+                          ))}
                         </select>
                       </div>
                     </div>

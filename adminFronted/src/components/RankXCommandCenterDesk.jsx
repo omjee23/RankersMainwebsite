@@ -26,6 +26,9 @@ import {
 } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
 import CandidateEditModal from './CandidateEditModal';
+import ExamPapersSection from './ExamPapersSection';
+import ExamPaperQuestionsModal from './ExamPaperQuestionsModal';
+import { getClassesForBatch, normalizeClassForBatch } from '../utils/batchOptions';
 import {
   getSourceMeta,
   formatCandidateForCopy,
@@ -65,17 +68,18 @@ export default function RankXCommandCenterDesk() {
   // Modals
   const [createPaperModalOpen, setCreatePaperModalOpen] = useState(false);
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
+  const [activeBuilderPaper, setActiveBuilderPaper] = useState(null);
   const [savingPaper, setSavingPaper] = useState(false);
 
   // New Paper Form State
   const [newPaperForm, setNewPaperForm] = useState({
-    title: 'RANKEX 2027 All-India Talent Search Exam Pattern 02',
-    stream: 'ALL',
+    title: '',
+    stream: 'IIT_JEE',
     targetClass: 'Class 11',
     durationMinutes: 60,
     totalMarks: 160,
     totalQuestions: 40,
-    makeActive: true
+    makeActive: false
   });
 
   // Load Data
@@ -168,31 +172,61 @@ export default function RankXCommandCenterDesk() {
     });
   }, [data.candidates, searchQuery, stageFilter, sourceFilter]);
 
-  // Handle Set Active Paper
-  const handleSetActivePaper = async (id, title) => {
+  // Handle Go Live / Hide Paper
+  const handleSetActivePaper = async (id, title, nextLive = true) => {
     try {
-      const res = await adminApi.setActiveRankXPaper(id);
+      const res = await adminApi.setActiveRankXPaper(id, nextLive);
       if (res.success) {
-        alert(`RANKEX Paper "${title}" is now ACTIVE on the website!`);
+        alert(
+          nextLive
+            ? `RANKEX Paper "${title}" is now LIVE on the student portal!`
+            : `RANKEX Paper "${title}" set to Draft (hidden from students).`
+        );
         await loadCommandCenterData(selectedMonth);
       } else {
-        alert(res?.message || 'Failed to set active paper');
+        alert(res?.message || 'Failed to update paper live status');
       }
     } catch (err) {
       alert('Error updating active paper');
     }
   };
 
-  // Handle Create Paper Submit
+  const handleDeletePaper = async (paper) => {
+    if (!window.confirm(`Delete RANKEX paper "${paper.title}" and all its questions?`)) return;
+    const res = await adminApi.deleteRankXPaper(paper.id);
+    if (res?.success) {
+      await loadCommandCenterData(selectedMonth);
+    } else {
+      alert(res?.message || 'Failed to delete RANKEX paper');
+    }
+  };
+
+  // Handle Create Paper Submit -> immediately open CBT Question Builder
   const handleCreatePaperSubmit = async (e) => {
     e.preventDefault();
+    if (!newPaperForm.title.trim()) {
+      alert('Please enter paper title.');
+      return;
+    }
     setSavingPaper(true);
     try {
       const res = await adminApi.createRankXPaper(newPaperForm);
-      if (res.success) {
-        alert(`New RANKEX Paper "${newPaperForm.title}" created successfully!`);
+      if (res && res.success) {
+        const createdPaper = res.data || res.paper;
         setCreatePaperModalOpen(false);
-        await loadCommandCenterData(selectedMonth);
+        setNewPaperForm({
+          title: '',
+          stream: 'IIT_JEE',
+          targetClass: 'Class 11',
+          durationMinutes: 60,
+          totalMarks: 160,
+          totalQuestions: 40,
+          makeActive: false
+        });
+        if (createdPaper) {
+          setActiveBuilderPaper(createdPaper);
+        }
+        loadCommandCenterData(selectedMonth);
       } else {
         alert(res?.message || 'Error creating paper');
       }
@@ -460,6 +494,16 @@ export default function RankXCommandCenterDesk() {
           <div className="absolute bottom-0 left-0 right-0 h-1 bg-rose-500" />
         </div>
       </div>
+
+      {/* ON-PAGE RANKEX PAPERS & CBT QUESTION BANK SECTION */}
+      <ExamPapersSection
+        examCategory="RANKEX"
+        papers={data.rankxPapers || []}
+        onOpenCreate={() => setCreatePaperModalOpen(true)}
+        onOpenQuestions={(paper) => setActiveBuilderPaper(paper)}
+        onToggleLive={(paper) => handleSetActivePaper(paper.id, paper.title, !paper.active)}
+        onDeletePaper={handleDeletePaper}
+      />
 
       {/* ======================================================== */}
       {/* 3. ENROLLED ADMISSIONS ATTRIBUTION CARD                  */}
@@ -818,12 +862,18 @@ export default function RankXCommandCenterDesk() {
                   <label className="block text-xs font-bold text-slate-900 uppercase mb-1">Target Stream *</label>
                   <select
                     value={newPaperForm.stream}
-                    onChange={(e) => setNewPaperForm({ ...newPaperForm, stream: e.target.value })}
+                    onChange={(e) => {
+                      const nextStream = e.target.value;
+                      setNewPaperForm({
+                        ...newPaperForm,
+                        stream: nextStream,
+                        targetClass: normalizeClassForBatch(nextStream, newPaperForm.targetClass)
+                      });
+                    }}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold focus:ring-2 focus:ring-brand-yellow focus:outline-none"
                   >
-                    <option value="ALL">ALL Streams (Common Aptitude)</option>
-                    <option value="IIT_JEE">IIT-JEE (Maths, Physics, Chem)</option>
-                    <option value="NEET">NEET-UG (Biology, Physics, Chem)</option>
+                    <option value="IIT_JEE">IIT-JEE (11th / 12th &bull; PCM)</option>
+                    <option value="NEET">NEET-UG (11th / 12th &bull; PCB)</option>
                     <option value="FOUNDATION">Foundation (9th &amp; 10th)</option>
                   </select>
                 </div>
@@ -835,11 +885,9 @@ export default function RankXCommandCenterDesk() {
                     onChange={(e) => setNewPaperForm({ ...newPaperForm, targetClass: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold focus:ring-2 focus:ring-brand-yellow focus:outline-none"
                   >
-                    <option value="Class 11">Class 11th Moving</option>
-                    <option value="Class 12">Class 12th Moving</option>
-                    <option value="Dropper">Dropper / Target Repeater</option>
-                    <option value="Class 9">Class 9th</option>
-                    <option value="Class 10">Class 10th</option>
+                    {getClassesForBatch(newPaperForm.stream).map((cls) => (
+                      <option key={cls.value} value={cls.value}>{cls.label}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -907,7 +955,7 @@ export default function RankXCommandCenterDesk() {
                   disabled={savingPaper}
                   className="flex-1 py-3 rounded-xl bg-brand-yellow hover:bg-[#e6a500] text-brand-navy font-black uppercase tracking-wider shadow-sm"
                 >
-                  {savingPaper ? 'Creating Paper...' : 'Create & Save Paper'}
+                  {savingPaper ? 'Creating Paper...' : 'Create & Upload Questions →'}
                 </button>
               </div>
             </form>
@@ -965,17 +1013,32 @@ export default function RankXCommandCenterDesk() {
                     </span>
                   </div>
 
-                  <div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setArchiveModalOpen(false);
+                        setActiveBuilderPaper(paper);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"
+                    >
+                      Questions ({paper.uploadedQuestionsCount ?? 0}/{paper.totalQuestions})
+                    </button>
                     {paper.active ? (
-                      <span className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-black text-xs">
-                        Active Paper ✓
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleSetActivePaper(paper.id, paper.title, false)}
+                        className="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-xs"
+                      >
+                        Hide (Set Draft)
+                      </button>
                     ) : (
                       <button
-                        onClick={() => handleSetActivePaper(paper.id, paper.title)}
+                        type="button"
+                        onClick={() => handleSetActivePaper(paper.id, paper.title, true)}
                         className="px-3.5 py-2 rounded-xl bg-brand-navy hover:bg-slate-800 text-brand-yellow font-black text-xs transition"
                       >
-                        Set as Active Paper
+                        Go Live
                       </button>
                     )}
                   </div>
@@ -1003,6 +1066,14 @@ export default function RankXCommandCenterDesk() {
           onSave={handleSaveCandidate}
         />
       )}
+
+      <ExamPaperQuestionsModal
+        isOpen={Boolean(activeBuilderPaper)}
+        examCategory="RANKEX"
+        paper={activeBuilderPaper}
+        onClose={() => setActiveBuilderPaper(null)}
+        onPaperUpdated={() => loadCommandCenterData(selectedMonth)}
+      />
     </div>
   );
 }

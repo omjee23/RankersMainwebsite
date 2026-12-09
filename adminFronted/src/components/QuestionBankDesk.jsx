@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Target, Hash, CheckCircle2, Filter, Sparkles, BookOpen, UploadCloud, Download } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
+import { getClassesForBatch, getSubjectsForBatch, normalizeClassForBatch, normalizeSubjectForBatch } from '../utils/batchOptions';
 
 export default function QuestionBankDesk({
   questions = [],
@@ -155,15 +156,15 @@ export default function QuestionBankDesk({
                     ...newQuestion,
                     stream: st,
                     examType: st === 'JEE' ? 'JEE_MAIN' : st === 'FOUNDATION' ? 'FOUNDATION' : 'NEET',
-                    classLevel: st === 'FOUNDATION' ? 'Class 9' : (newQuestion.classLevel === 'Class 9' ? 'Class 11' : newQuestion.classLevel)
+                    classLevel: normalizeClassForBatch(st, newQuestion.classLevel),
+                    subject: normalizeSubjectForBatch(st, newQuestion.subject)
                   });
                 }}
                 className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white font-bold text-brand-navy"
               >
-                <option value="JEE">IIT-JEE (Mains &amp; Advanced)</option>
-                <option value="NEET">NEET-UG (Medical)</option>
-                <option value="FOUNDATION">Foundation PNCF (9th &amp; 10th)</option>
-                <option value="ALL">All Streams / RSAT</option>
+                <option value="JEE">IIT-JEE (Mains &amp; Advanced &bull; PCM)</option>
+                <option value="NEET">NEET-UG (Medical &bull; PCB)</option>
+                <option value="FOUNDATION">Foundation (9th &amp; 10th)</option>
               </select>
             </div>
 
@@ -183,15 +184,13 @@ export default function QuestionBankDesk({
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Subject *</label>
               <select
-                value={newQuestion.subject || 'Physics'}
+                value={normalizeSubjectForBatch(newQuestion.stream, newQuestion.subject)}
                 onChange={(e) => setNewQuestion({ ...newQuestion, subject: e.target.value })}
                 className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white font-bold"
               >
-                <option value="Physics">Physics</option>
-                <option value="Chemistry">Chemistry</option>
-                <option value="Mathematics">Mathematics</option>
-                <option value="Biology">Biology (Botany / Zoology)</option>
-                <option value="Mental Ability">Mental Ability (MAT)</option>
+                {getSubjectsForBatch(newQuestion.stream).map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
               </select>
             </div>
 
@@ -202,20 +201,9 @@ export default function QuestionBankDesk({
                 onChange={(e) => setNewQuestion({ ...newQuestion, classLevel: e.target.value })}
                 className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white font-bold"
               >
-                {newQuestion.stream === 'FOUNDATION' ? (
-                  <>
-                    <option value="Class 9">Class 9th PNCF</option>
-                    <option value="Class 10">Class 10th PNCF</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="Class 11">Class 11th</option>
-                    <option value="Class 12">Class 12th</option>
-                    <option value="Dropper">Dropper / Repeater</option>
-                    <option value="Class 9">Class 9th</option>
-                    <option value="Class 10">Class 10th</option>
-                  </>
-                )}
+                {getClassesForBatch(newQuestion.stream).map((cls) => (
+                  <option key={cls.value} value={cls.value}>{cls.label}</option>
+                ))}
               </select>
             </div>
           </div>

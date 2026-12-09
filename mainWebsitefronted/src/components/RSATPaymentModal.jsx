@@ -39,11 +39,21 @@ const TIME_SLOTS = [
 ];
 
 export const DYNAMIC_CLASS_OPTIONS = {
-  IIT_JEE: ['11th', '12th', '12th Pass'],
-  NEET: ['11th', '12th', '12th Pass'],
-  FOUNDATION: ['9th', '10th']
+  IIT_JEE: ['Class 11', 'Class 12'],
+  NEET: ['Class 11', 'Class 12'],
+  FOUNDATION: ['Class 9th & 10th']
 };
-export const ALL_CLASSES = ['9th', '10th', '11th', '12th', '12th Pass'];
+export const ALL_CLASSES = ['Class 11', 'Class 12', 'Class 9th & 10th'];
+
+const formatClassOptionLabel = (cls) => (cls === 'Class 11' ? 'Class 11th' : cls === 'Class 12' ? 'Class 12th' : cls);
+const normalizeClassSelection = (stream, rawClass) => {
+  const allowed = DYNAMIC_CLASS_OPTIONS[stream] || ALL_CLASSES;
+  const s = String(rawClass || '').trim().toLowerCase();
+  if (stream === 'FOUNDATION' || s.includes('9') || s.includes('10')) return allowed.includes('Class 9th & 10th') ? 'Class 9th & 10th' : allowed[0];
+  if (s.includes('12')) return 'Class 12';
+  if (s.includes('11')) return 'Class 11';
+  return allowed[0];
+};
 
 export default function RSATPaymentModal({
   isOpen,
@@ -111,7 +121,7 @@ export default function RSATPaymentModal({
     mobile: user?.mobile || '',
     email: user?.email || '',
     stream: user?.targetStream || 'NEET',
-    targetClass: user?.targetClass || '11th',
+    targetClass: normalizeClassSelection(user?.targetStream || 'NEET', user?.targetClass || 'Class 11'),
     schoolName: user?.schoolName || '',
     examMode: 'ONLINE',
     preferredCentre: 'Online CBT Examination'
@@ -1011,7 +1021,7 @@ export default function RSATPaymentModal({
                         value={form.stream}
                         onChange={(e) => {
                           const newStream = e.target.value;
-                          const defaultClass = DYNAMIC_CLASS_OPTIONS[newStream]?.[0] || '11th';
+                          const defaultClass = DYNAMIC_CLASS_OPTIONS[newStream]?.[0] || 'Class 11';
                           setForm({ ...form, stream: newStream, targetClass: defaultClass });
                         }}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none font-bold text-slate-800"
@@ -1031,7 +1041,7 @@ export default function RSATPaymentModal({
                       >
                         {(DYNAMIC_CLASS_OPTIONS[form.stream] || ALL_CLASSES).map((cls) => (
                           <option key={cls} value={cls}>
-                            Class {cls}
+                            {formatClassOptionLabel(cls)}
                           </option>
                         ))}
                       </select>
@@ -1377,7 +1387,7 @@ export default function RSATPaymentModal({
                             value={form.stream}
                             onChange={(e) => {
                               const newStream = e.target.value;
-                              const defaultClass = DYNAMIC_CLASS_OPTIONS[newStream]?.[0] || '11th';
+                              const defaultClass = DYNAMIC_CLASS_OPTIONS[newStream]?.[0] || 'Class 11';
                               setForm({ ...form, stream: newStream, targetClass: defaultClass });
                             }}
                             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none font-bold text-slate-800"

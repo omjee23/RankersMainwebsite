@@ -69,5 +69,75 @@
         "negativePenalty": 0
       }
     }
+  },
+  {
+    "id": "1a20fbd2-0485-46d8-9888-c66971f70938",
+    "createdAt": "2026-12-08T21:51:44.115Z",
+    "updatedAt": "2026-12-08T21:51:44.122Z",
+    "studentId": "student-verify-1",
+    "studentName": "Student Tester",
+    "mobile": "9999911111",
+    "testId": "test-rsat-1796766704078",
+    "category": "RSAT",
+    "stream": "ALL",
+    "subject": "FULL_MOCK",
+    "batchTier": "ALL",
+    "examType": "RSAT",
+    "examTitle": "RSAT Test Upload Pattern 2027",
+    "durationMinutes": 45,
+    "startedAt": "2026-12-08T21:51:44.115Z",
+    "serverDeadline": "2026-12-08T22:36:44.115Z",
+    "status": "SUBMITTED",
+    "tabSwitchCount": 0,
+    "isPublished": true,
+    "answers": {
+      "b08b7b4f-48ff-4543-a753-8ff351bd50a7": {
+        "selectedOption": 2,
+        "selectedOptions": [],
+        "numericAnswer": null,
+        "status": "ANSWERED",
+        "timeSpentSeconds": 0,
+        "updatedAt": "2026-12-08T21:51:44.118Z"
+      },
+      "36e16629-f436-4d4d-902c-51a81e4e080c": {
+        "selectedOption": 0,
+        "selectedOptions": [],
+        "numericAnswer": null,
+        "status": "ANSWERED",
+        "timeSpentSeconds": 0,
+        "updatedAt": "2026-12-08T21:51:44.120Z"
+      }
+    },
+    "score": 3,
+    "submittedAt": "2026-12-08T21:51:44.121Z",
+    "maxMarks": 120,
+    "percentage": 3,
+    "percentile": 25,
+    "allIndiaRank": 1088,
+    "correctCount": 1,
+    "incorrectCount": 1,
+    "unattemptedCount": 0,
+    "totalNegativeMarks": 1,
+    "scholarshipPercent": 10,
+    "subjectBreakdown": {
+      "Physics": {
+        "total": 1,
+        "attempted": 1,
+        "correct": 1,
+        "incorrect": 0,
+        "unattempted": 0,
+        "marks": 4,
+        "negativePenalty": 0
+      },
+      "Chemistry": {
+        "total": 1,
+        "attempted": 1,
+        "correct": 0,
+        "incorrect": 1,
+        "unattempted": 0,
+        "marks": -1,
+        "negativePenalty": 1
+      }
+    }
   }
 ]

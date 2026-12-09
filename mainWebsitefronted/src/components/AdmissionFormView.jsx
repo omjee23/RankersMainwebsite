@@ -81,7 +81,7 @@ export default function AdmissionFormView({ onBack, isModal = false }) {
 
   const initialForm = {
     stream: 'NEET',
-    targetClass: 'XI studying',
+    targetClass: 'Class 11',
     firstName: '',
     lastName: '',
     fatherName: '',
@@ -490,30 +490,27 @@ export default function AdmissionFormView({ onBack, isModal = false }) {
                   {
                     stream: 'NEET',
                     title: 'NEET (Medical)',
-                    tag: 'UG',
+                    tag: 'Class 11 & 12',
                     options: [
-                      { label: 'XI studying', value: 'XI studying' },
-                      { label: 'XII studying', value: 'XII studying' },
-                      { label: 'XII Passed (Dropper)', value: 'XII Passed' }
+                      { label: 'Class 11th', value: 'Class 11' },
+                      { label: 'Class 12th', value: 'Class 12' }
                     ]
                   },
                   {
                     stream: 'IIT/JEE',
                     title: 'IIT / JEE (Engg)',
-                    tag: 'Main + Adv',
+                    tag: 'Class 11 & 12',
                     options: [
-                      { label: 'XI studying', value: 'XI studying' },
-                      { label: 'XII studying', value: 'XII studying' },
-                      { label: 'XII Passed (Dropper)', value: 'XII Passed' }
+                      { label: 'Class 11th', value: 'Class 11' },
+                      { label: 'Class 12th', value: 'Class 12' }
                     ]
                   },
                   {
-                    stream: 'Other Classes',
-                    title: 'Foundation (PNCF)',
+                    stream: 'FOUNDATION',
+                    title: 'Foundation (9th & 10th)',
                     tag: '9th & 10th',
                     options: [
-                      { label: '9th Class Foundation', value: '9th' },
-                      { label: '10th Class Foundation', value: '10th' }
+                      { label: 'Class 9th & 10th Combined', value: 'Class 9th & 10th' }
                     ]
                   }
                 ].map((group) => (
@@ -1567,33 +1564,30 @@ export default function AdmissionFormView({ onBack, isModal = false }) {
                 {
                   stream: 'NEET',
                   title: 'NEET (Medical)',
-                  badge: 'UG',
+                  badge: '11th & 12th',
                   badgeCls: 'bg-red-100 text-red-700',
                   opts: [
-                    { label: 'XI studying', value: 'XI studying' },
-                    { label: 'XII studying', value: 'XII studying' },
-                    { label: 'XII Passed (Dropper)', value: 'XII Passed' }
+                    { label: 'Class 11th', value: 'Class 11' },
+                    { label: 'Class 12th', value: 'Class 12' }
                   ]
                 },
                 {
                   stream: 'IIT/JEE',
                   title: 'IIT / JEE (Engg)',
-                  badge: 'Main + Adv',
+                  badge: '11th & 12th',
                   badgeCls: 'bg-amber-100 text-amber-800',
                   opts: [
-                    { label: 'XI studying', value: 'XI studying' },
-                    { label: 'XII studying', value: 'XII studying' },
-                    { label: 'XII Passed (Dropper)', value: 'XII Passed' }
+                    { label: 'Class 11th', value: 'Class 11' },
+                    { label: 'Class 12th', value: 'Class 12' }
                   ]
                 },
                 {
-                  stream: 'Other Classes',
-                  title: 'Other Classes (PNCF)',
-                  badge: 'Foundation',
+                  stream: 'FOUNDATION',
+                  title: 'Foundation',
+                  badge: '9th & 10th',
                   badgeCls: 'bg-emerald-100 text-emerald-800',
                   opts: [
-                    { label: '9th Class Foundation', value: '9th' },
-                    { label: '10th Class Foundation', value: '10th' }
+                    { label: 'Class 9th & 10th', value: 'Class 9th & 10th' }
                   ]
                 }
               ].map((blk) => (

@@ -11,7 +11,9 @@ const {
   getRankXNotifications,
   getRankXCommandCenterData,
   createRankXPaper,
+  updateRankXPaper,
   setActiveRankXPaper,
+  deleteRankXPaper,
   updateRankXCandidate,
   deleteRankXCandidate
 } = require('../controllers/rankXController');
@@ -37,7 +39,9 @@ router.get('/notifications/:mobile', getRankXNotifications);
 const adminOnly = [authMiddleware, roleMiddleware(['admin', 'superadmin', 'teacher'])];
 router.get('/command-center', ...adminOnly, getRankXCommandCenterData);
 router.post('/create-paper', ...adminOnly, createRankXPaper);
+router.put('/paper/:id', ...adminOnly, updateRankXPaper);
 router.put('/set-active-paper/:id', ...adminOnly, setActiveRankXPaper);
+router.delete('/paper/:id', ...adminOnly, deleteRankXPaper);
 router.put('/candidate/:id', ...adminOnly, updateRankXCandidate);
 router.delete('/candidate/:id', ...adminOnly, deleteRankXCandidate);
 

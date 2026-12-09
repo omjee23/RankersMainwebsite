@@ -135,11 +135,11 @@ export default function RsatDashboardView({
   const [feeStatus, setFeeStatus] = useState({
     isPaid: Boolean(user?.isPaid),
     loading: true,
-    activeExamId: 'test-rsat-scholarship',
+    activeExamId: null,
     rollNumber: user?.rollNumber || null
   });
 
-  // Verify dynamic RSAT payment gatekeeper status & active exam
+  // Verify dynamic RSAT payment gatekeeper status & active live exam
   useEffect(() => {
     const mobileToCheck = user?.mobile || studentMobile;
     if (mobileToCheck) {
@@ -149,7 +149,7 @@ export default function RsatDashboardView({
           setFeeStatus({
             isPaid: paid,
             loading: false,
-            activeExamId: res.data.activeExamId || res.data.examId || 'test-rsat-scholarship',
+            activeExamId: res.data.activeExamId || null,
             rollNumber: res.data.registration?.rollNumber || user?.rollNumber || null
           });
         }
@@ -165,6 +165,10 @@ export default function RsatDashboardView({
       if (onOpenPayment) {
         onOpenPayment();
       }
+      return;
+    }
+    if (!feeStatus.activeExamId) {
+      alert('Abhi koi RSAT paper Live nahi hai. Jab Admin Live karega tab exam start hoga.');
       return;
     }
     if (onLaunchExam) {

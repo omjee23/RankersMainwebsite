@@ -11,15 +11,20 @@ const {
   normalizeSource,
   contactsOverlap
 } = require('../utils/enrollmentAttribution');
+const {
+  getCategoryPapers,
+  getActiveLivePaperId,
+  createCategoryPaper,
+  updateCategoryPaper,
+  setPaperLiveStatus,
+  deleteCategoryPaper
+} = require('../services/examPaperService');
 
 /**
- * Get currently active RANKEX Exam ID configured by Admin
+ * Get currently active live RANKEX Exam ID configured by Admin
  */
 function getActiveRankXExamId() {
-  const activeExam = collections.exams.findOne({ category: 'RANKEX', active: true }) ||
-                     collections.exams.findOne({ category: 'RANKEX' }) ||
-                     collections.exams.findById('test-rankex-2027-class11');
-  return activeExam ? activeExam.id : 'test-rankex-2027-class11';
+  return getActiveLivePaperId('RANKEX');
 }
 
 function getConfiguredRankXFee() {
@@ -714,22 +719,8 @@ async function getRankXCommandCenterData(req, res, next) {
       };
     });
 
-    // 4. RankX Papers (Active and Past)
-    const rankxPapers = allExams.filter(e =>
-      e.category === 'RANKEX' || (e.id && e.id.toLowerCase().includes('rankex'))
-    ).map(p => ({
-      id: p.id,
-      title: p.title,
-      examType: p.examType || 'RANKEX',
-      stream: p.stream || 'ALL',
-      durationMinutes: p.durationMinutes || 60,
-      totalMarks: p.totalMarks || 160,
-      totalQuestions: p.totalQuestions || 40,
-      subjects: p.subjects || ['Physics', 'Chemistry', 'Mathematics', 'Mental Ability'],
-      active: p.active !== false,
-      scheduledDate: p.scheduledDate || 'Live 24x7',
-      createdAt: p.createdAt || '2026-09-01T00:00:00Z'
-    }));
+    // 4. RankX Papers (Live & Draft with uploaded question counts)
+    const rankxPapers = getCategoryPapers('RANKEX');
 
     // 5. Enrolled students attributed to RANKEX (includes RANKEX & BOTH)
     const enrolledFromAdm = allAdmissions
@@ -807,100 +798,72 @@ async function getRankXCommandCenterData(req, res, next) {
  */
 async function createRankXPaper(req, res, next) {
   try {
-    const {
-      title,
-      stream = 'ALL',
-      targetClass = 'Class 11',
-      durationMinutes = 60,
-      totalMarks = 160,
-      totalQuestions = 40,
-      subjects = ['Physics', 'Chemistry', 'Mathematics', 'Mental Ability'],
-      makeActive = true
-    } = req.body;
-
-    if (!title) {
+    const { title } = req.body || {};
+    if (!title || !String(title).trim()) {
       return errorResponse(res, 'Paper title is required', 400);
     }
 
-    const paperId = `test-rankex-${Date.now()}`;
-
-    // If making active, deactivate other RankX papers
-    if (makeActive) {
-      const allExams = collections.exams.find({ category: 'RANKEX' });
-      allExams.forEach(e => {
-        collections.exams.findByIdAndUpdate(e.id, { active: false });
-      });
-    }
-
-    const newPaper = collections.exams.create({
-      id: paperId,
-      category: 'RANKEX',
-      title: title.trim(),
-      examType: 'RANKEX',
-      stream: String(stream).toUpperCase(),
-      subject: 'FULL_MOCK',
-      targetBatch: targetClass,
-      durationMinutes: Number(durationMinutes) || 60,
-      totalMarks: Number(totalMarks) || 160,
-      totalQuestions: Number(totalQuestions) || 40,
-      maxAttemptsAllowed: 30,
-      subjects: Array.isArray(subjects) ? subjects : ['Physics', 'Chemistry', 'Mathematics', 'Mental Ability'],
-      sectionsConfig: {
-        General: {
-          mandatory: true,
-          marksPerCorrect: 4,
-          negativeMarks: -1,
-          type: 'MCQ'
-        }
-      },
-      description: `Official RANKEX Talent Search & Scholarship Examination for ${targetClass} students.`,
-      active: !!makeActive,
-      isPublishedToStudents: true,
-      scheduledDate: 'Live 24x7',
-      patternType: 'SCHOLARSHIP_RANKEX',
-      createdAt: new Date().toISOString()
+    const newPaper = createCategoryPaper('RANKEX', {
+      ...(req.body || {}),
+      makeActive: Boolean(req.body?.makeActive)
     });
 
-    // Clone base RANKEX questions so candidates can immediately attempt the new paper
-    const baseQuestions = collections.questions.find({ testId: 'test-rankex-2027-class11' });
-    if (baseQuestions && baseQuestions.length > 0) {
-      baseQuestions.forEach((q, idx) => {
-        collections.questions.create({
-          ...q,
-          id: `q-rankex-${paperId}-${idx + 1}`,
-          testId: paperId,
-          examType: 'RANKEX'
-        });
-      });
-    }
-
-    return successResponse(res, 'New RANKEX Exam Paper created successfully', newPaper, 201);
+    return successResponse(res, 'New RANKEX Exam Paper created! Upload your CBT questions now.', newPaper, 201);
   } catch (err) {
     next(err);
   }
 }
 
 /**
- * Set Active RANKEX Paper for Students (Admin)
+ * Edit / Update RANKEX Exam Paper Metadata (Admin)
+ * Endpoint: PUT /api/rankx/paper/:id
+ */
+async function updateRankXPaper(req, res, next) {
+  try {
+    const updated = updateCategoryPaper(req.params.id, req.body || {});
+    if (!updated) {
+      return errorResponse(res, 'RANKEX paper not found', 404);
+    }
+    return successResponse(res, 'RANKEX paper updated successfully', updated);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Set RANKEX Paper Live or Draft (Admin)
  * Endpoint: PUT /api/rankx/set-active-paper/:id
  */
 async function setActiveRankXPaper(req, res, next) {
   try {
-    const { id } = req.params;
-    const targetPaper = collections.exams.findById(id);
+    const makeLive = req.body?.active !== undefined ? Boolean(req.body.active) : true;
+    const result = setPaperLiveStatus('RANKEX', req.params.id, makeLive);
+    if (result.error) {
+      return errorResponse(res, result.error, result.status || 400);
+    }
+    return successResponse(
+      res,
+      makeLive
+        ? `RANKEX Paper "${result.paper.title}" is now LIVE on the student portal!`
+        : `RANKEX Paper "${result.paper.title}" moved to Draft (hidden from students).`,
+      result.paper
+    );
+  } catch (err) {
+    next(err);
+  }
+}
 
-    if (!targetPaper) {
+/**
+ * Delete RANKEX Exam Paper & its questions (Admin)
+ * Endpoint: DELETE /api/rankx/paper/:id
+ */
+async function deleteRankXPaper(req, res, next) {
+  try {
+    const removed = deleteCategoryPaper(req.params.id);
+    if (!removed) {
       return errorResponse(res, 'RANKEX paper not found', 404);
     }
-
-    // Deactivate all other RankX papers
-    const allExams = collections.exams.find({ category: 'RANKEX' });
-    allExams.forEach(e => {
-      collections.exams.findByIdAndUpdate(e.id, { active: e.id === id });
-    });
-
-    const updated = collections.exams.findByIdAndUpdate(id, { active: true });
-    return successResponse(res, `RANKEX Paper "${updated.title}" is now active for all student tests!`, updated);
+    return successResponse(res, 'RANKEX paper and its questions deleted', { id: req.params.id });
   } catch (err) {
     next(err);
   }
@@ -1019,7 +982,9 @@ module.exports = {
   getRankXNotifications,
   getRankXCommandCenterData,
   createRankXPaper,
+  updateRankXPaper,
   setActiveRankXPaper,
+  deleteRankXPaper,
   updateRankXCandidate,
   deleteRankXCandidate
 };
