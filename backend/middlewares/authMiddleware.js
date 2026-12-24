@@ -1,6 +1,10 @@
 const jwt = require('jsonwebtoken');
 const { errorResponse } = require('../utils/apiResponse');
 
+const isProd = process.env.NODE_ENV === 'production';
+if (isProd && !process.env.JWT_SECRET) {
+  console.warn('⚠️ SECURITY WARNING: JWT_SECRET is not set in backend/.env for production! Set a strong random secret.');
+}
 const JWT_SECRET = process.env.JWT_SECRET || 'rankerspath-super-secure-key-2026';
 
 function authMiddleware(req, res, next) {
@@ -17,7 +21,8 @@ function authMiddleware(req, res, next) {
     return errorResponse(res, 'Authentication token missing or invalid', 401);
   }
 
-  if (token === 'dev-admin-jwt' || token === 'admin-bypass-token') {
+  // Dev fallback token is strictly disabled in production
+  if (!isProd && (token === 'dev-admin-jwt' || token === 'admin-bypass-token')) {
     req.user = { id: 'admin-1', role: 'admin', fullName: 'Super Administrator' };
     return next();
   }

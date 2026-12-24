@@ -5,6 +5,11 @@ const path = require('path');
 // Middlewares
 const errorHandler = require('./middlewares/errorHandler');
 const compressionMiddleware = require('./middlewares/compressionMiddleware');
+const {
+  isOriginAllowed,
+  securityHeaders,
+  createRateLimiter
+} = require('./middlewares/securityMiddleware');
 
 // Route Imports
 const authRoutes = require('./routes/authRoutes');
@@ -26,15 +31,32 @@ const galleryRoutes = require('./routes/galleryRoutes');
 const feeRoutes = require('./routes/feeRoutes');
 const attendanceRoutes = require('./routes/attendanceRoutes');
 const testimonialRoutes = require('./routes/testimonialRoutes');
+const qrRoutes = require('./routes/qrRoutes');
 
 const app = express();
 
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use(securityHeaders);
+
 // Global Middlewares
 app.use(cors({
-  origin: '*',
+  origin: isOriginAllowed,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
+
+const authRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 80,
+  message: 'Too many authentication attempts. Please wait a few minutes and try again.'
+});
+
+const apiRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 600,
+  message: 'Too many API requests from this IP. Please slow down.'
+});
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
@@ -53,7 +75,8 @@ app.get('/api/health', (req, res) => {
 });
 
 // Mount Routes
-app.use('/api/auth', authRoutes);
+app.use('/api', apiRateLimiter);
+app.use('/api/auth', authRateLimiter, authRoutes);
 app.use('/api/rankx', rankXRoutes);
 app.use('/api/rsat', rsatRoutes);
 app.use('/api/exam', examRoutes);
@@ -74,6 +97,7 @@ app.use('/api/recorded-lectures', recordedLectureRoutes);
 app.use('/api/gallery', galleryRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/testimonials', testimonialRoutes);
+app.use('/api/qr-codes', qrRoutes);
 
 // Catch-all 404
 app.use('*', (req, res) => {

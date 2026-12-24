@@ -145,7 +145,8 @@ const collections = {
   feeSettings: new Collection('fee_settings'),
   attendance: new Collection('attendance'),
   testimonials: new Collection('testimonials'),
-  enquiries: new Collection('enquiries')
+  enquiries: new Collection('enquiries'),
+  qrCodes: new Collection('qr_codes')
 };
 
 // Auto-seed initial defaults if empty

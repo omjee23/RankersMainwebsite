@@ -227,9 +227,38 @@ export default function App() {
       try { setRankxUser(JSON.parse(cachedRankx)); } catch (e) {}
     }
 
-    // Auto-detect Digital Board Studio launch via ?studio=true or ?board=true
+    // Auto-detect Digital Board Studio, QR deep-links (?open=...), & Cashfree return URLs
     try {
       const params = new URLSearchParams(window.location.search);
+      const refTag = params.get('ref') || params.get('source') || params.get('utm_source');
+      if (refTag) {
+        sessionStorage.setItem('rp_qr_ref', refTag.trim());
+      }
+
+      const pathLower = window.location.pathname.toLowerCase().replace(/\/$/, '') || '/';
+      const openTarget = String(params.get('open') || '').trim().toLowerCase();
+      if (openTarget === 'rsat' || (!openTarget && (pathLower === '/rsat' || pathLower === '/rsat-portal' || pathLower === '/rsat-dashboard'))) {
+        if (cachedRsat) {
+          setActiveTab('rsat-dashboard', { replace: true });
+        } else {
+          setIsRsatPaymentOpen(true);
+        }
+      } else if (
+        openTarget === 'rankex' ||
+        openTarget === 'rankx' ||
+        (!openTarget && (pathLower === '/rankx' || pathLower === '/rankex' || pathLower === '/rankex-portal'))
+      ) {
+        if (cachedRankx) {
+          setActiveTab('rankx-dashboard', { replace: true });
+        } else {
+          setIsRankXOpen(true);
+        }
+      } else if (openTarget === 'admission' || openTarget === 'admissions' || openTarget === 'apply') {
+        setActiveTab('admission', { replace: true });
+      } else if (openTarget === 'test-series') {
+        setActiveTab('test-series', { replace: true });
+      }
+
       if (params.get('studio') === 'true' || params.get('board') === 'true') {
         setIsDigitalBoardStudioOpen(true);
         if (params.get('pin')) {
@@ -667,8 +696,8 @@ export default function App() {
         onNavigateSection={handleNavigateSection}
       />
 
-      {/* Dual Alternating Promo Popups: RSAT & RANKEX with 10-Second Auto-Dismiss (Home only) */}
-      {activeTab === 'home' && (
+      {/* Dual Alternating Promo Popups: RSAT & RANKEX with 10-Second Auto-Dismiss (Home only, suppressed when another modal is open) */}
+      {activeTab === 'home' && !isRankXOpen && !isRsatPaymentOpen && !isAdmissionOpen && !isCbtExamOpen && !isLoginOpen && !isCashfreePortalOpen && (
         <DualPromoPopup
           user={user}
           onOpenRSAT={() => handleOpenRSAT()}

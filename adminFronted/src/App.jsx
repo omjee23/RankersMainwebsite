@@ -51,7 +51,8 @@ import {
   Copy,
   MessageCircle,
   ExternalLink,
-  PhoneCall
+  PhoneCall,
+  QrCode
 } from 'lucide-react';
 import { adminApi, isAdminJwtExpired, MAIN_WEBSITE_URL, PUBLIC_PORTAL_URL } from './services/adminApi';
 import { getClassesForBatch, normalizeClassForBatch } from './utils/batchOptions';
@@ -73,6 +74,7 @@ import TestimonialsDesk from './components/TestimonialsDesk';
 import RsatCommandCenterDesk from './components/RsatCommandCenterDesk';
 import RankXCommandCenterDesk from './components/RankXCommandCenterDesk';
 import EnquiriesDesk from './components/EnquiriesDesk';
+import QrCodeStudioDesk from './components/QrCodeStudioDesk';
 
 export default function App() {
   const [adminUser, setAdminUser] = useState(null);
@@ -1710,6 +1712,21 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
           </button>
 
           <button
+            onClick={() => setActiveMenu('qr-studio')}
+            className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl transition ${
+              activeMenu === 'qr-studio' ? 'bg-brand-yellow text-brand-navy shadow font-black' : 'text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <QrCode className="w-4 h-4 text-brand-yellow" />
+              <span>QR Code Studio</span>
+            </div>
+            <span className="text-[9px] bg-brand-yellow text-brand-navy font-black px-1.5 py-0.2 rounded uppercase">
+              PRINT
+            </span>
+          </button>
+
+          <button
             onClick={() => setActiveMenu('faculty')}
             className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl transition ${
               activeMenu === 'faculty' ? 'bg-brand-yellow text-brand-navy shadow' : 'text-slate-300 hover:bg-white/10'
@@ -2766,6 +2783,9 @@ _Safalta Ka Sankalp • RankersPath, Indore_`;
 
         {/* VIEW 5B: Website Callback Enquiries Desk */}
         {activeMenu === 'enquiries' && <EnquiriesDesk />}
+
+        {/* VIEW 5C: Pamphlet & Website QR Code Studio */}
+        {activeMenu === 'qr-studio' && <QrCodeStudioDesk />}
 
         {/* VIEW 6: Website Dynamic CMS */}
         {activeMenu === 'cms' && (

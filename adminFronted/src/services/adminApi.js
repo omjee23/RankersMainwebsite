@@ -1443,5 +1443,57 @@ export const adminApi = {
     } catch (err) {
       return { success: false, message: err.message || 'Network error uploading questions CSV' };
     }
+  },
+
+  // ==========================================
+  // ADMIN QR CODE STUDIO (PAMPHLETS & LINKS)
+  // ==========================================
+  async getQrCodes() {
+    try {
+      const res = await fetch(`${API_BASE_URL}/qr-codes`, {
+        headers: getAdminHeaders()
+      });
+      return await parseAdminResponse(res);
+    } catch (err) {
+      return { success: false, message: err.message, data: [] };
+    }
+  },
+
+  async previewQrCode(payload) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/qr-codes/preview`, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(payload)
+      });
+      return await parseAdminResponse(res);
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async createQrCode(payload) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/qr-codes`, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify(payload)
+      });
+      return await parseAdminResponse(res);
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async deleteQrCode(id) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/qr-codes/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: getAdminHeaders()
+      });
+      return await parseAdminResponse(res);
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
   }
 };
